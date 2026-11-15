@@ -276,7 +276,7 @@ watch(() => props.isOpen, (open) => {
             </div>
             <div>
               <h2 class="text-headline-md font-bold text-primary leading-tight">Cognitive Lab</h2>
-              <p class="text-[11px] text-on-surface-variant font-medium">
+              <p class="text-xs text-on-surface-variant font-medium">
                 {{ authStore.user?.state || 'Relaxed Alertness' }}
               </p>
             </div>
@@ -305,11 +305,11 @@ watch(() => props.isOpen, (open) => {
                 <h3 class="text-sm font-bold text-on-surface truncate">
                   {{ authStore.user?.name || 'Guest User' }}
                 </h3>
-                <span v-if="authStore.user?.isGuest" class="text-[9px] px-1.5 py-0.5 bg-primary-fixed text-on-primary-fixed rounded font-bold uppercase shrink-0">
+                <span v-if="authStore.user?.isGuest" class="text-xs px-1.5 py-0.5 bg-primary-fixed text-on-primary-fixed rounded font-bold uppercase shrink-0">
                   GUEST
                 </span>
               </div>
-              <p class="text-xs text-on-surface-variant truncate mt-0.5">
+              <p class="text-sm text-on-surface-variant truncate mt-0.5">
                 {{ authStore.user?.email || (authStore.user?.isGuest ? 'guest@cognitivelab.local' : 'No email set') }}
               </p>
             </div>
@@ -331,7 +331,7 @@ watch(() => props.isOpen, (open) => {
 
           <!-- Main Navigation Section -->
           <div>
-            <h4 class="text-[11px] font-bold uppercase tracking-wider text-outline px-2 mb-2">Navigation</h4>
+            <h4 class="text-xs font-bold uppercase tracking-wider text-outline px-2 mb-2">Navigation</h4>
             <div class="space-y-1.5">
               <button
                 v-for="item in navItems"
@@ -357,7 +357,7 @@ watch(() => props.isOpen, (open) => {
                     <span>{{ item.label }}</span>
                     <span v-if="isLinkActive(item.to)" class="w-2 h-2 rounded-full bg-primary"></span>
                   </div>
-                  <div class="text-[11px] text-outline font-normal truncate mt-0.5">
+                  <div class="text-xs text-outline font-normal truncate mt-0.5">
                     {{ item.description }}
                   </div>
                 </div>
@@ -367,7 +367,7 @@ watch(() => props.isOpen, (open) => {
 
           <!-- Application Options & Utilities -->
           <div>
-            <h4 class="text-[11px] font-bold uppercase tracking-wider text-outline px-2 mb-2">Options & Utilities</h4>
+            <h4 class="text-xs font-bold uppercase tracking-wider text-outline px-2 mb-2">Options & Utilities</h4>
             <div class="space-y-1.5">
               <button
                 @click="handleOpenDistractionDump"
@@ -378,7 +378,7 @@ watch(() => props.isOpen, (open) => {
                 </div>
                 <div class="min-w-0 flex-1">
                   <div class="text-sm font-medium">Distraction Dump</div>
-                  <div class="text-[11px] text-outline truncate">Quick brain dump thoughts & tasks</div>
+                  <div class="text-xs text-outline truncate">Quick brain dump thoughts & tasks</div>
                 </div>
               </button>
 
@@ -396,7 +396,7 @@ watch(() => props.isOpen, (open) => {
                 </div>
                 <div class="min-w-0 flex-1">
                   <div class="text-sm font-medium">Floating Focus Anchor</div>
-                  <div class="text-[11px] text-outline truncate">Picture-in-Picture focus window</div>
+                  <div class="text-xs text-outline truncate">Picture-in-Picture focus window</div>
                 </div>
               </button>
 
@@ -409,7 +409,7 @@ watch(() => props.isOpen, (open) => {
                 </div>
                 <div class="min-w-0 flex-1">
                   <div class="text-sm font-medium">Enable Notifications</div>
-                  <div class="text-[11px] text-outline truncate">Get focus & timer completion alerts</div>
+                  <div class="text-xs text-outline truncate">Get focus & timer completion alerts</div>
                 </div>
               </button>
             </div>

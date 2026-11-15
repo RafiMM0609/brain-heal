@@ -86,7 +86,7 @@ function isLinkActive(path: string): boolean {
       <!-- Floating Tooltip for collapsed mode -->
       <div
         v-if="isCollapsed"
-        class="absolute left-full ml-3 px-3 py-1.5 bg-surface-bright text-on-surface text-xs font-semibold rounded-lg shadow-xl border border-surface-variant opacity-0 group-hover:opacity-100 pointer-events-none transition-all duration-200 whitespace-nowrap z-50"
+        class="absolute left-full ml-3 px-3 py-1.5 bg-surface-bright text-on-surface text-sm font-semibold rounded-lg shadow-xl border border-surface-variant opacity-0 group-hover:opacity-100 pointer-events-none transition-all duration-200 whitespace-nowrap z-50"
       >
         Start Deep Work
       </div>
@@ -138,10 +138,10 @@ function isLinkActive(path: string): boolean {
 
             <!-- Floating Tooltip for collapsed mode -->
             <div
-              class="absolute left-full ml-3 px-3 py-1.5 bg-surface-bright text-on-surface text-xs font-semibold rounded-lg shadow-xl border border-surface-variant opacity-0 group-hover:opacity-100 pointer-events-none transition-all duration-200 whitespace-nowrap z-50 flex items-center gap-2"
+              class="absolute left-full ml-3 px-3 py-1.5 bg-surface-bright text-on-surface text-sm font-semibold rounded-lg shadow-xl border border-surface-variant opacity-0 group-hover:opacity-100 pointer-events-none transition-all duration-200 whitespace-nowrap z-50 flex items-center gap-2"
             >
               <span>{{ item.label }}</span>
-              <span v-if="isLinkActive(item.to)" class="px-1.5 py-0.5 bg-primary/20 text-primary text-[10px] rounded font-bold uppercase">Active</span>
+              <span v-if="isLinkActive(item.to)" class="px-1.5 py-0.5 bg-primary/20 text-primary text-xs rounded font-bold uppercase">Active</span>
             </div>
           </NuxtLink>
 

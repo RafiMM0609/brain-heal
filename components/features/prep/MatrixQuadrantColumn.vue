@@ -46,7 +46,7 @@ const emit = defineEmits<{
         </h2>
         <p class="text-label-sm text-on-surface-variant">{{ subtitle }}</p>
       </div>
-      <span class="text-xs font-semibold px-2 py-1 rounded-full shrink-0" :class="badgeClass">
+      <span class="text-sm font-semibold px-2.5 py-0.5 rounded-full shrink-0" :class="badgeClass">
         {{ badgeCount }}
       </span>
     </div>
@@ -58,7 +58,7 @@ const emit = defineEmits<{
       <slot />
       <!-- Audit A-05: empty-state copy moved off `text-outline` (4.08:1) to a
            token that clears AA at this size. -->
-      <p v-if="badgeCount === 0" class="text-center text-on-surface-variant text-xs py-5 px-2">
+      <p v-if="badgeCount === 0" class="text-center text-on-surface-variant text-sm py-5 px-2">
         {{ emptyText }}
       </p>
     </div>

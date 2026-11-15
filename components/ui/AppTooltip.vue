@@ -71,10 +71,10 @@ const arrowClasses = computed(() => {
     <div
       :id="tooltipId"
       role="tooltip"
-      class="pointer-events-none absolute z-[9999] w-64 sm:w-72 max-w-[calc(100vw-2rem)] p-3 bg-surface-container-highest text-on-surface text-xs rounded-xl shadow-2xl border border-surface-variant opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-all duration-200 leading-relaxed"
+      class="pointer-events-none absolute z-[9999] w-64 sm:w-72 max-w-[calc(100vw-2rem)] p-3 bg-surface-container-highest text-on-surface text-sm rounded-xl shadow-2xl border border-surface-variant opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-all duration-200 leading-relaxed"
       :class="[alignClasses, positionClasses]"
     >
-      <strong v-if="title" class="block mb-1 text-primary font-bold text-xs">{{ title }}</strong>
+      <strong v-if="title" class="block mb-1 text-primary font-bold text-sm">{{ title }}</strong>
       <div class="text-on-surface-variant font-normal">
         <slot>{{ text }}</slot>
       </div>

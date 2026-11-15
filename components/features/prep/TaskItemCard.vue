@@ -117,7 +117,7 @@ const textVariantClass = computed(() => {
     <div class="flex items-center gap-1 shrink-0">
       <button
         @click.stop="emit('focus', task)"
-        class="min-h-11 min-w-11 xl:min-h-0 xl:min-w-0 px-2.5 py-2 xl:py-1 bg-primary text-on-primary rounded-md text-xs font-semibold hover:bg-primary-container transition-colors flex items-center justify-center gap-1"
+        class="min-h-11 min-w-11 xl:min-h-0 xl:min-w-0 px-2.5 py-2 xl:py-1 bg-primary text-on-primary rounded-md text-sm font-semibold hover:bg-primary-container transition-colors flex items-center justify-center gap-1"
         :aria-label="`Focus on ${task.title}`"
       >
         <Icon name="material-symbols:bolt" class="text-[14px]" aria-hidden="true" />

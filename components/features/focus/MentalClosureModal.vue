@@ -81,7 +81,7 @@ function selectNextTask(id: string, title: string) {
           <div class="w-7 h-7 rounded-full bg-primary/15 text-primary flex items-center justify-center">
             <Icon name="material-symbols:check-circle" class="text-[18px]" aria-hidden="true" />
           </div>
-          <span class="text-xs font-extrabold uppercase tracking-wider text-primary">Task finished</span>
+          <span class="text-sm font-extrabold uppercase tracking-wider text-primary">Task finished</span>
         </div>
       </template>
 
@@ -95,9 +95,9 @@ function selectNextTask(id: string, title: string) {
             enterkeyhint="done"
             placeholder="Any leftover thoughts or next steps? (optional)"
             aria-describedby="closure-offload-hint"
-            class="w-full min-h-12 px-3.5 py-2.5 bg-surface border border-surface-variant rounded-xl text-xs sm:text-sm text-on-surface placeholder:text-on-surface-variant/70 focus:border-primary transition-colors"
+            class="w-full min-h-12 px-3.5 py-2.5 bg-surface border border-surface-variant rounded-xl text-sm sm:text-base text-on-surface placeholder:text-on-surface-variant/70 focus:border-primary transition-colors"
           />
-          <p id="closure-offload-hint" class="mt-1.5 text-[11px] text-on-surface-variant">
+          <p id="closure-offload-hint" class="mt-1.5 text-xs text-on-surface-variant">
             Anything you write here lands in your Raw Inbox, so you can stop holding it in your head.
           </p>
         </div>
@@ -108,7 +108,7 @@ function selectNextTask(id: string, title: string) {
             <button
               @click="finalizeClosure('nextTask')"
               :disabled="isSubmitting"
-              class="w-full min-h-12 py-2.5 px-4 bg-primary text-on-primary font-bold rounded-xl shadow-xs hover:bg-primary-container transition-all flex items-center justify-center gap-2 text-xs sm:text-sm active:scale-98 cursor-pointer"
+              class="w-full min-h-12 py-2.5 px-4 bg-primary text-on-primary font-bold rounded-xl shadow-xs hover:bg-primary-container transition-all flex items-center justify-center gap-2 text-sm sm:text-base active:scale-98 cursor-pointer"
             >
               <Icon name="material-symbols:bolt" class="text-[18px]" aria-hidden="true" />
               <span>Pick next task</span>
@@ -117,7 +117,7 @@ function selectNextTask(id: string, title: string) {
             <button
               @click="finalizeClosure('break')"
               :disabled="isSubmitting"
-              class="w-full min-h-12 py-2.5 px-4 bg-secondary text-on-secondary font-bold rounded-xl shadow-xs hover:opacity-90 transition-all flex items-center justify-center gap-2 text-xs sm:text-sm active:scale-98 cursor-pointer"
+              class="w-full min-h-12 py-2.5 px-4 bg-secondary text-on-secondary font-bold rounded-xl shadow-xs hover:opacity-90 transition-all flex items-center justify-center gap-2 text-sm sm:text-base active:scale-98 cursor-pointer"
             >
               <Icon name="material-symbols:local-cafe" class="text-[18px]" aria-hidden="true" />
               <span>Take a 5 min break</span>
@@ -128,7 +128,7 @@ function selectNextTask(id: string, title: string) {
             <button
               @click="finalizeClosure('matrix')"
               :disabled="isSubmitting"
-              class="text-xs font-semibold text-on-surface-variant hover:text-primary transition-colors py-1 px-2.5 rounded-lg hover:bg-surface-container-low cursor-pointer flex items-center gap-1"
+              class="text-sm font-semibold text-on-surface-variant hover:text-primary transition-colors py-1 px-2.5 rounded-lg hover:bg-surface-container-low cursor-pointer flex items-center gap-1"
             >
               <Icon name="material-symbols:grid-view" class="text-[14px]" aria-hidden="true" />
               <span>Back to Priority Engine</span>
@@ -139,7 +139,7 @@ function selectNextTask(id: string, title: string) {
             <button
               @click="finalizeClosure('done')"
               :disabled="isSubmitting"
-              class="text-xs font-semibold text-on-surface-variant hover:text-on-surface transition-colors py-2 px-2.5 min-h-9 rounded-lg hover:bg-surface-container-low cursor-pointer flex items-center gap-1"
+              class="text-sm font-semibold text-on-surface-variant hover:text-on-surface transition-colors py-2 px-2.5 min-h-9 rounded-lg hover:bg-surface-container-low cursor-pointer flex items-center gap-1"
             >
               <Icon name="material-symbols:check" class="text-[14px]" aria-hidden="true" />
               <span>Just finish</span>

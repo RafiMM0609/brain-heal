@@ -20,7 +20,7 @@ const props = withDefaults(defineProps<Props>(), {
 
 const imageFailed = ref(false)
 
-const dimensionClass = computed(() => (props.size === 'lg' ? 'w-12 h-12 text-base' : 'w-7 h-7 text-[11px]'))
+const dimensionClass = computed(() => (props.size === 'lg' ? 'w-12 h-12 text-base' : 'w-7 h-7 text-xs'))
 const borderClass = computed(() =>
   props.size === 'lg' ? 'border-2 border-primary/20' : 'border border-outline-variant'
 )

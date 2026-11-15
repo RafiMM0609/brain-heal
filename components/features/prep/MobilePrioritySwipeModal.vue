@@ -404,7 +404,7 @@ onUnmounted(clearExitTimer)
 
             <button
               @click="startFocus"
-              class="w-full py-2.5 bg-primary text-on-primary font-bold rounded-xl shadow-md hover:bg-primary-container transition-all flex items-center justify-center gap-2 text-xs"
+              class="w-full py-2.5 bg-primary text-on-primary font-bold rounded-xl shadow-md hover:bg-primary-container transition-all flex items-center justify-center gap-2 text-sm"
             >
               <Icon name="material-symbols:bolt" class="text-[16px]" aria-hidden="true" />
               Start focus session
@@ -419,7 +419,7 @@ onUnmounted(clearExitTimer)
           <!-- Swipe Left Button: Delegate -->
           <button
             @click="assignQuadrant('delegate')"
-            class="min-h-11 py-3 px-3 bg-status-warn-surface text-status-warn border border-status-warn/30 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition-all"
+            class="min-h-11 py-3 px-3 bg-status-warn-surface text-status-warn border border-status-warn/30 rounded-xl font-bold text-sm flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition-all"
           >
             <Icon name="material-symbols:arrow-back" class="text-[16px]" />
             <span>Delegate</span>
@@ -428,7 +428,7 @@ onUnmounted(clearExitTimer)
           <!-- Swipe Right Button: Do First -->
           <button
             @click="assignQuadrant('do-first')"
-            class="min-h-11 py-3 px-3 bg-error-container text-on-error-container border border-error/30 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition-all"
+            class="min-h-11 py-3 px-3 bg-error-container text-on-error-container border border-error/30 rounded-xl font-bold text-sm flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition-all"
           >
             <span>Do First</span>
             <Icon name="material-symbols:arrow-forward" class="text-[16px]" />
@@ -439,7 +439,7 @@ onUnmounted(clearExitTimer)
           <!-- Tap Button: Schedule -->
           <button
             @click="assignQuadrant('schedule')"
-            class="py-2.5 px-3 bg-primary/10 text-primary border border-primary/20 rounded-xl font-semibold text-xs flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition-all"
+            class="py-2.5 px-3 bg-primary/10 text-primary border border-primary/20 rounded-xl font-semibold text-sm flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition-all"
           >
             <Icon name="material-symbols:calendar-today" class="text-[16px]" />
             <span>Schedule</span>
@@ -448,7 +448,7 @@ onUnmounted(clearExitTimer)
           <!-- Tap Button: Eliminate -->
           <button
             @click="assignQuadrant('eliminate')"
-            class="py-2.5 px-3 min-h-11 bg-surface-container-low text-on-surface-variant border border-surface-variant rounded-xl font-semibold text-xs flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition-all"
+            class="py-2.5 px-3 min-h-11 bg-surface-container-low text-on-surface-variant border border-surface-variant rounded-xl font-semibold text-sm flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition-all"
           >
             <Icon name="material-symbols:block" class="text-[16px]" />
             <span>Eliminate</span>

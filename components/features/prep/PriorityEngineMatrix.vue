@@ -219,7 +219,7 @@ const quadrants = computed<QuadrantConfig[]>(() => [
         <button
           v-if="taskStore.tasks.length > 0"
           @click="requestClearAll()"
-          class="px-3 py-2 min-h-11 md:min-h-0 md:py-1.5 bg-error-container/40 hover:bg-error-container text-error rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 border border-error/20"
+          class="px-3 py-2 min-h-11 md:min-h-0 md:py-1.5 bg-error-container/40 hover:bg-error-container text-error rounded-lg text-sm font-semibold transition-colors flex items-center gap-1.5 border border-error/20"
           title="Delete every task"
         >
           <Icon name="material-symbols:delete-sweep" class="text-[16px]" aria-hidden="true" />
@@ -255,7 +255,7 @@ const quadrants = computed<QuadrantConfig[]>(() => [
             <button
               v-if="taskStore.rawInbox.length > 0"
               @click="openSwipeModal()"
-              class="px-2.5 py-2 xl:py-1 min-h-11 xl:min-h-0 bg-primary text-on-primary font-bold rounded-lg text-xs flex items-center gap-1.5 hover:bg-primary-container shadow-xs transition-all"
+              class="px-2.5 py-2 xl:py-1 min-h-11 xl:min-h-0 bg-primary text-on-primary font-bold rounded-lg text-sm flex items-center gap-1.5 hover:bg-primary-container shadow-xs transition-all"
               title="Open Swipe Priority Mode"
             >
               <Icon name="material-symbols:swipe" class="text-[16px]" aria-hidden="true" />

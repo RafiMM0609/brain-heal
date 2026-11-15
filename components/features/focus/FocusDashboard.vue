@@ -46,7 +46,7 @@ function selectMode(mode: typeof modeOptions[number]['key'], minutes: number) {
   <div class="flex flex-col items-center justify-center pt-0 pb-2 sm:pb-4 relative w-full max-w-3xl md:max-w-4xl mx-auto px-2">
     <!-- Active Focus Task Header Banner -->
     <div class="mb-4 sm:mb-6 text-center w-full px-2 max-w-3xl mx-auto">
-      <div class="inline-flex items-center gap-1.5 px-3 py-1 bg-primary/10 border border-primary/20 text-primary rounded-full text-[11px] sm:text-xs font-bold tracking-wider uppercase mb-2">
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 bg-primary/10 border border-primary/20 text-primary rounded-full text-xs sm:text-sm font-bold tracking-wider uppercase mb-2">
         <Icon name="material-symbols:bolt" class="text-[14px]" :class="{ 'animate-pulse': focusStore.isRunning }" aria-hidden="true" />
         <span>Current focus</span>
       </div>
@@ -58,7 +58,7 @@ function selectMode(mode: typeof modeOptions[number]['key'], minutes: number) {
       <div v-if="!focusStore.activeTaskTitle" class="mt-2">
         <NuxtLink
           to="/"
-          class="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+          class="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
         >
           <Icon name="material-symbols:add" class="text-[16px]" aria-hidden="true" />
           <span>Pick a task from Prep</span>
@@ -77,13 +77,13 @@ function selectMode(mode: typeof modeOptions[number]['key'], minutes: number) {
         :key="opt.key"
         @click="selectMode(opt.key, opt.minutes)"
         :aria-pressed="focusStore.mode === opt.key"
-        class="min-h-11 py-2 px-1 rounded-xl text-xs sm:text-sm font-semibold transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 text-center"
+        class="min-h-11 py-2 px-1.5 rounded-xl text-sm font-semibold transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 text-center"
         :class="focusStore.mode === opt.key
           ? (opt.minutes === 25 || opt.minutes === 15 ? 'bg-primary text-on-primary shadow-sm font-bold' : 'bg-secondary text-on-secondary shadow-sm font-bold')
           : (opt.minutes === 25 || opt.minutes === 15 ? 'text-on-surface-variant hover:text-primary hover:bg-surface-container' : 'text-on-surface-variant hover:text-secondary hover:bg-surface-container')"
       >
         <span>{{ opt.label }}</span>
-        <span class="text-[10px] opacity-80">({{ opt.minutes }}m)</span>
+        <span class="text-xs opacity-80">({{ opt.minutes }}m)</span>
       </button>
     </div>
 
@@ -113,7 +113,7 @@ function selectMode(mode: typeof modeOptions[number]['key'], minutes: number) {
         <div class="text-display-lg font-bold text-primary tracking-tight font-mono text-5xl sm:text-6xl md:text-7xl drop-shadow-sm" role="timer" aria-live="off" :aria-label="`Time remaining ${focusStore.formattedTime}`">
           {{ focusStore.formattedTime }}
         </div>
-        <div class="text-xs sm:text-sm font-semibold px-3 py-1 rounded-full text-on-surface-variant bg-surface-container-high/80 border border-surface-variant/50 inline-block mt-2 shadow-2xs">
+        <div class="text-sm font-semibold px-3 py-1 rounded-full text-on-surface-variant bg-surface-container-high/80 border border-surface-variant/50 inline-block mt-2 shadow-2xs">
           {{ modeLabel }}
         </div>
       </div>
@@ -191,7 +191,7 @@ function selectMode(mode: typeof modeOptions[number]['key'], minutes: number) {
         <div class="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-on-primary transition-colors">
           <Icon name="material-symbols:add" class="text-[18px]" aria-hidden="true" />
         </div>
-        <span class="text-xs font-bold text-on-surface">Distraction Dump</span>
+        <span class="text-sm font-bold text-on-surface">Distraction Dump</span>
       </button>
     </div>
   </div>

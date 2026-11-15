@@ -14,7 +14,7 @@ const route = useRoute()
       :aria-current="route.path === '/' ? 'page' : undefined"
     >
       <Icon name="material-symbols:edit-note" class="text-[20px]" aria-hidden="true" />
-      <span class="text-[11px] font-medium tracking-tight">Prep</span>
+      <span class="text-xs font-semibold tracking-tight">Prep</span>
     </NuxtLink>
 
     <NuxtLink
@@ -24,7 +24,7 @@ const route = useRoute()
       :aria-current="route.path === '/execute' ? 'page' : undefined"
     >
       <Icon name="material-symbols:bolt" class="text-[20px]" aria-hidden="true" />
-      <span class="text-[11px] font-medium tracking-tight">Execute</span>
+      <span class="text-xs font-semibold tracking-tight">Execute</span>
     </NuxtLink>
 
     <NuxtLink
@@ -34,7 +34,7 @@ const route = useRoute()
       :aria-current="route.path === '/recovery' ? 'page' : undefined"
     >
       <Icon name="material-symbols:self-improvement" class="text-[20px]" aria-hidden="true" />
-      <span class="text-[11px] font-medium tracking-tight">Recovery</span>
+      <span class="text-xs font-semibold tracking-tight">Recovery</span>
     </NuxtLink>
 
     <NuxtLink
@@ -44,7 +44,7 @@ const route = useRoute()
       :aria-current="route.path === '/share' ? 'page' : undefined"
     >
       <Icon name="material-symbols:content-paste-go" class="text-[20px]" aria-hidden="true" />
-      <span class="text-[11px] font-medium tracking-tight">Share</span>
+      <span class="text-xs font-semibold tracking-tight">Share</span>
     </NuxtLink>
   </nav>
 </template>

@@ -66,7 +66,7 @@ function getQuadrantColorClass(quadrant: QuadrantType) {
       </h3>
       <button
         @click="handleDelete"
-        class="ml-auto mr-1 min-h-11 md:min-h-0 text-xs font-bold text-error hover:bg-error/10 px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 active:scale-95"
+        class="ml-auto mr-1 min-h-11 md:min-h-0 text-sm font-semibold text-error hover:bg-error/10 px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 active:scale-95"
       >
         <Icon name="material-symbols:delete-outline" class="text-[18px]" aria-hidden="true" />
         <span>Delete</span>
@@ -77,12 +77,12 @@ function getQuadrantColorClass(quadrant: QuadrantType) {
       <div class="space-y-3">
         <div class="flex items-center gap-2 flex-wrap">
           <span
-            class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border"
+            class="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border"
             :class="getQuadrantColorClass(selectedTask.quadrant)"
           >
             {{ getQuadrantLabel(selectedTask.quadrant) }}
           </span>
-          <span v-if="selectedTask.completed" class="text-[11px] font-bold text-secondary bg-secondary/10 px-2.5 py-1 rounded-full border border-secondary/20">
+          <span v-if="selectedTask.completed" class="text-xs font-bold text-secondary bg-secondary/10 px-2.5 py-1 rounded-full border border-secondary/20">
             Completed
           </span>
         </div>
@@ -91,7 +91,7 @@ function getQuadrantColorClass(quadrant: QuadrantType) {
           {{ selectedTask.title }}
         </h4>
 
-        <div v-if="selectedTask.focusTimeMinutes" class="text-xs text-on-surface-variant flex items-center gap-1.5 pt-1">
+        <div v-if="selectedTask.focusTimeMinutes" class="text-sm text-on-surface-variant flex items-center gap-1.5 pt-1">
           <Icon name="material-symbols:timer" class="text-[16px] text-primary" aria-hidden="true" />
           <span>Focused time: <strong>{{ selectedTask.focusTimeMinutes }} min</strong></span>
         </div>

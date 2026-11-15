@@ -208,7 +208,7 @@ onUnmounted(() => {
           <button
             v-if="toast.action"
             @click="runAction"
-            class="shrink-0 inline-flex items-center gap-1.5 min-h-9 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition-colors"
+            class="shrink-0 inline-flex items-center gap-1.5 min-h-9 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-sm font-semibold text-white transition-colors"
           >
             <Icon v-if="toast.action.icon" :name="toast.action.icon" class="text-[16px]" aria-hidden="true" />
             <span>{{ toast.action.label }}</span>

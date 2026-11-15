@@ -116,7 +116,7 @@ function removeTask(id: string) {
           <button
             v-if="taskStore.rawInbox.length > 0"
             @click="openSwipeModal()"
-            class="px-3 py-2 min-h-11 md:min-h-0 md:py-1 bg-primary text-on-primary font-bold rounded-lg text-xs flex items-center gap-1.5 hover:bg-primary-container shadow-xs transition-all"
+            class="px-3 py-2 min-h-11 md:min-h-0 md:py-1 bg-primary text-on-primary font-bold rounded-lg text-sm flex items-center gap-1.5 hover:bg-primary-container shadow-xs transition-all"
             title="Open Swipe Priority Mode"
           >
             <Icon name="material-symbols:swipe" class="text-[16px]" aria-hidden="true" />

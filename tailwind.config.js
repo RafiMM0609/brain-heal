@@ -85,20 +85,27 @@ module.exports = {
       },
 
       /**
-       * The M3 type scale referenced across the app. Every entry resolves at
-       * build time, so `text-headline-md` is a real utility instead of an
-       * unknown class (previously the whole scale collapsed to 16px/24px).
+       * The M3 type scale referenced across the app, aligned with global
+       * web typography and WCAG standards:
+       * - Base body: 16px (1rem) for comfortable reading & iOS auto-zoom prevention
+       * - Display/Headings: Clear proportional hierarchy from 20px up to 48px
+       * - Labels & metadata: Minimum 14px for labels to ensure full legibility
        */
       fontSize: {
-        'display-lg': ['2.25rem', { lineHeight: '1.15', letterSpacing: '-0.02em' }],
-        'headline-lg': ['1.75rem', { lineHeight: '1.25', letterSpacing: '-0.01em' }],
-        'headline-md': ['1.25rem', { lineHeight: '1.4', letterSpacing: '-0.01em' }],
-        'headline-sm': ['1rem', { lineHeight: '1.5' }],
-        'title-md': ['1rem', { lineHeight: '1.5', letterSpacing: '0.01em' }],
-        'body-lg': ['1rem', { lineHeight: '1.65' }],
-        'body-md': ['0.875rem', { lineHeight: '1.6' }],
-        'label-md': ['0.875rem', { lineHeight: '1.4', letterSpacing: '0.01em' }],
-        'label-sm': ['0.75rem', { lineHeight: '1.45', letterSpacing: '0.02em' }]
+        'display-lg': ['3rem', { lineHeight: '1.2', letterSpacing: '-0.02em' }],
+        'display-md': ['2.5rem', { lineHeight: '1.2', letterSpacing: '-0.015em' }],
+        'headline-lg': ['2rem', { lineHeight: '1.25', letterSpacing: '-0.01em' }],
+        'headline-md': ['1.5rem', { lineHeight: '1.35', letterSpacing: '-0.01em' }],
+        'headline-sm': ['1.25rem', { lineHeight: '1.4', letterSpacing: '-0.005em' }],
+        'title-lg': ['1.375rem', { lineHeight: '1.4', letterSpacing: '0' }],
+        'title-md': ['1.125rem', { lineHeight: '1.45', letterSpacing: '0.005em' }],
+        'title-sm': ['1rem', { lineHeight: '1.5', letterSpacing: '0.01em' }],
+        'body-lg': ['1.125rem', { lineHeight: '1.6' }],
+        'body-md': ['1rem', { lineHeight: '1.5' }],
+        'body-sm': ['0.875rem', { lineHeight: '1.5' }],
+        'label-lg': ['1rem', { lineHeight: '1.4', letterSpacing: '0.01em' }],
+        'label-md': ['0.9375rem', { lineHeight: '1.4', letterSpacing: '0.01em' }],
+        'label-sm': ['0.875rem', { lineHeight: '1.4', letterSpacing: '0.015em' }]
       },
 
       maxWidth: {

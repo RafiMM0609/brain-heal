@@ -124,7 +124,7 @@ function handleSave() {
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-on-surface-variant">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-sm text-on-surface-variant">
         <span>Press <kbd class="px-1.5 py-0.5 bg-surface-container-high rounded font-mono">Enter</kbd> to save and return to focus</span>
       </div>
 
@@ -134,7 +134,7 @@ function handleSave() {
           <h4 class="text-label-sm uppercase font-semibold text-on-surface-variant">Captured this session</h4>
           <button
             @click="distractionStore.clearAllDistractions()"
-            class="text-xs text-error hover:underline font-medium flex items-center gap-1 min-h-9 px-1 rounded"
+            class="text-sm text-error hover:underline font-medium flex items-center gap-1 min-h-9 px-1 rounded"
             aria-label="Clear all captured distractions"
           >
             <Icon name="material-symbols:delete-sweep" class="text-[14px]" aria-hidden="true" /> Clear all
@@ -151,11 +151,11 @@ function handleSave() {
               <button
                 v-if="!item.convertedToTask"
                 @click="distractionStore.convertToTask(item.id)"
-                class="text-xs text-primary font-semibold hover:underline flex items-center gap-1"
+                class="text-sm text-primary font-semibold hover:underline flex items-center gap-1"
               >
                 <Icon name="material-symbols:add-task" class="text-[14px]" aria-hidden="true" /> Convert to task
               </button>
-              <span v-else class="text-xs text-secondary font-medium flex items-center gap-1">
+              <span v-else class="text-sm text-secondary font-medium flex items-center gap-1">
                 <Icon name="material-symbols:check" class="text-[14px]" aria-hidden="true" /> In inbox
               </span>
               <button

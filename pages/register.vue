@@ -125,7 +125,7 @@ async function handleGuestAccess() {
             <Icon :name="showPassword ? 'material-symbols:visibility-off' : 'material-symbols:visibility'" class="text-[20px]" aria-hidden="true" />
           </button>
         </div>
-        <p id="register-password-hint" class="mt-1.5 text-xs text-on-surface-variant">{{ passwordHint }}</p>
+        <p id="register-password-hint" class="mt-1.5 text-sm text-on-surface-variant">{{ passwordHint }}</p>
       </div>
 
       <button

@@ -148,7 +148,7 @@ function formatTimeAgo(isoString: string): string {
           <Icon name="material-symbols:content-paste-go" class="text-[28px] text-primary" aria-hidden="true" />
           <h1 class="text-xl sm:text-2xl font-bold">Cross-device clipboard &amp; media share</h1>
         </div>
-        <p class="text-xs sm:text-sm text-on-surface-variant mt-1">
+        <p class="text-sm sm:text-base text-on-surface-variant mt-1">
           Move text and screenshots between phone and laptop in real time. Images are compressed automatically to under 1 MB.
         </p>
       </div>
@@ -157,7 +157,7 @@ function formatTimeAgo(isoString: string): string {
         <button
           v-if="shareStore.items.length > 0"
           @click="shareStore.clearAll()"
-          class="flex items-center gap-1.5 min-h-10 px-3 py-1.5 rounded-lg text-xs font-semibold text-error hover:bg-error/10 transition-colors border border-error/20"
+          class="flex items-center gap-1.5 min-h-10 px-3 py-1.5 rounded-lg text-sm font-semibold text-error hover:bg-error/10 transition-colors border border-error/20"
         >
           <Icon name="material-symbols:delete-sweep-outline" class="text-[18px]" aria-hidden="true" />
           <span>Clear all</span>
@@ -165,7 +165,7 @@ function formatTimeAgo(isoString: string): string {
         <button
           @click="shareStore.fetchItems()"
           :disabled="shareStore.isLoading"
-          class="flex items-center gap-1.5 min-h-10 px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-container-high hover:bg-surface-container-highest text-on-surface transition-colors border border-outline-variant"
+          class="flex items-center gap-1.5 min-h-10 px-3 py-1.5 rounded-lg text-sm font-semibold bg-surface-container-high hover:bg-surface-container-highest text-on-surface transition-colors border border-outline-variant"
         >
           <Icon
             name="material-symbols:refresh"
@@ -188,7 +188,7 @@ function formatTimeAgo(isoString: string): string {
               <Icon name="material-symbols:short-text" class="text-primary text-[20px]" />
               <span>Share text / link</span>
             </label>
-            <span class="text-[11px] text-on-surface-variant">or paste with Ctrl+V</span>
+            <span class="text-xs text-on-surface-variant">or paste with Ctrl+V</span>
           </div>
           <textarea
             v-model="textInput"
@@ -200,11 +200,11 @@ function formatTimeAgo(isoString: string): string {
           ></textarea>
         </div>
         <div class="flex justify-between items-center mt-3 pt-2 border-t border-outline-variant/50">
-          <span class="text-[11px] text-on-surface-variant">Press Ctrl+Enter to send</span>
+          <span class="text-xs text-on-surface-variant">Press Ctrl+Enter to send</span>
           <button
             @click="submitText"
             :disabled="!textInput.trim() || shareStore.isUploading"
-            class="px-4 py-2 bg-primary text-on-primary rounded-xl text-xs font-semibold hover:bg-primary-container disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center gap-1.5 shadow-sm"
+            class="px-4 py-2 bg-primary text-on-primary rounded-xl text-sm font-semibold hover:bg-primary-container disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center gap-1.5 shadow-sm"
           >
             <Icon name="material-symbols:send" class="text-[16px]" />
             <span>Send text</span>
@@ -239,20 +239,20 @@ function formatTimeAgo(isoString: string): string {
         <p class="text-sm font-semibold text-on-surface">
           Upload screenshot / image
         </p>
-        <p class="text-xs text-on-surface-variant mt-1 max-w-[240px]">
-          Drag & drop an image here, or paste directly (<kbd class="px-1.5 py-0.5 bg-surface border border-outline-variant rounded text-[10px]">Ctrl+V</kbd>)
+        <p class="text-sm text-on-surface-variant mt-1 max-w-[240px]">
+          Drag & drop an image here, or paste directly (<kbd class="px-1.5 py-0.5 bg-surface border border-outline-variant rounded text-xs">Ctrl+V</kbd>)
         </p>
 
         <button
           @click="fileInput?.click()"
           :disabled="shareStore.isUploading"
-          class="mt-3 min-h-11 px-4 py-2 bg-surface-container-high hover:bg-surface-container-highest text-on-surface border border-outline-variant rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 shadow-xs"
+          class="mt-3 min-h-11 px-4 py-2 bg-surface-container-high hover:bg-surface-container-highest text-on-surface border border-outline-variant rounded-xl text-sm font-semibold transition-all flex items-center gap-1.5 shadow-xs"
         >
           <Icon name="material-symbols:upload-file" class="text-[16px]" aria-hidden="true" />
           <span>Choose image</span>
         </button>
 
-        <div class="mt-2 text-[10px] text-primary/80 font-medium flex items-center gap-1">
+        <div class="mt-2 text-xs text-primary/80 font-medium flex items-center gap-1">
           <Icon name="material-symbols:bolt" class="text-[14px]" aria-hidden="true" />
           <span>Compressed automatically to under 1 MB</span>
         </div>
@@ -265,7 +265,7 @@ function formatTimeAgo(isoString: string): string {
       class="bg-primary-container/20 border border-primary/30 rounded-xl p-3 flex items-center gap-3 animate-pulse"
     >
       <Icon name="material-symbols:sync" class="animate-spin text-primary text-[24px]" />
-      <span class="text-xs font-semibold text-primary">
+      <span class="text-sm font-semibold text-primary">
         {{ shareStore.uploadStatus || 'Memproses & mengunggah media...' }}
       </span>
     </div>
@@ -277,7 +277,7 @@ function formatTimeAgo(isoString: string): string {
           <Icon name="material-symbols:history" class="text-primary text-[20px]" />
           <span>Shared history ({{ shareStore.items.length }})</span>
         </h2>
-        <span class="text-[11px] text-on-surface-variant">Synced in real time</span>
+        <span class="text-xs text-on-surface-variant">Synced in real time</span>
       </div>
 
       <!-- Empty State -->
@@ -289,7 +289,7 @@ function formatTimeAgo(isoString: string): string {
           <Icon name="material-symbols:share-off" class="text-[28px]" />
         </div>
         <p class="text-sm font-semibold text-on-surface">Nothing shared yet</p>
-        <p class="text-xs text-on-surface-variant mt-1">
+        <p class="text-sm text-on-surface-variant mt-1">
           Paste text or upload an image from any device to get started.
         </p>
       </div>
@@ -305,7 +305,7 @@ function formatTimeAgo(isoString: string): string {
           <div class="flex items-center justify-between mb-3 border-b border-outline-variant/40 pb-2">
             <div class="flex items-center gap-2">
               <span
-                class="px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wide flex items-center gap-1"
+                class="px-2 py-0.5 rounded-md text-xs font-bold tracking-wide flex items-center gap-1"
                 :class="
                   item.type === 'image'
                     ? 'bg-secondary-container text-on-secondary-container'
@@ -319,11 +319,11 @@ function formatTimeAgo(isoString: string): string {
                 {{ item.type === 'image' ? 'Image' : 'Text' }}
               </span>
 
-              <span v-if="item.fileSizeFormatted" class="text-[10px] font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-md">
+              <span v-if="item.fileSizeFormatted" class="text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-md">
                 {{ item.fileSizeFormatted }}
               </span>
 
-              <span class="text-[11px] text-on-surface-variant">
+              <span class="text-xs text-on-surface-variant">
                 {{ formatTimeAgo(item.createdAt) }}
               </span>
             </div>
@@ -345,7 +345,7 @@ function formatTimeAgo(isoString: string): string {
             <div class="flex justify-end">
               <button
                 @click="copyTextHandler(item)"
-                class="min-h-10 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 shadow-xs"
+                class="min-h-10 px-3 py-1.5 rounded-xl text-sm font-semibold transition-all flex items-center gap-1.5 shadow-xs"
                 :class="
                   copiedItemId === item.id
                     ? 'bg-status-online text-white'
@@ -376,7 +376,7 @@ function formatTimeAgo(isoString: string): string {
                 class="max-h-80 w-auto object-contain transition-transform duration-300 group-hover/img:scale-105"
               />
               <div class="absolute inset-0 bg-black/30 opacity-0 group-hover/img:opacity-100 group-focus-visible/img:opacity-100 transition-opacity flex items-center justify-center">
-                <span class="bg-surface/90 backdrop-blur-md text-on-surface px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5">
+                <span class="bg-surface/90 backdrop-blur-md text-on-surface px-3 py-1.5 rounded-full text-sm font-semibold flex items-center gap-1.5">
                   <Icon name="material-symbols:zoom-in" class="text-[16px]" aria-hidden="true" />
                   View full size
                 </span>
@@ -385,14 +385,14 @@ function formatTimeAgo(isoString: string): string {
 
             <!-- Image Actions -->
             <div class="flex items-center justify-between flex-wrap gap-2 pt-1">
-              <span class="text-[11px] text-on-surface-variant truncate max-w-[200px]">
+              <span class="text-xs text-on-surface-variant truncate max-w-[200px]">
                 {{ item.fileName || 'screenshot.jpg' }}
               </span>
 
               <div class="flex items-center gap-2">
                 <button
                   @click="downloadImageHandler(item)"
-                  class="min-h-10 px-3 py-1.5 bg-surface-container-high hover:bg-surface-container-highest text-on-surface border border-outline-variant rounded-xl text-xs font-semibold transition-all flex items-center gap-1"
+                  class="min-h-10 px-3 py-1.5 bg-surface-container-high hover:bg-surface-container-highest text-on-surface border border-outline-variant rounded-xl text-sm font-semibold transition-all flex items-center gap-1"
                   :aria-label="`Download ${item.fileName || 'image'}`"
                 >
                   <Icon name="material-symbols:download" class="text-[16px]" aria-hidden="true" />
@@ -401,7 +401,7 @@ function formatTimeAgo(isoString: string): string {
 
                 <button
                   @click="copyImageHandler(item)"
-                  class="min-h-10 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 shadow-sm"
+                  class="min-h-10 px-3.5 py-1.5 rounded-xl text-sm font-semibold transition-all flex items-center gap-1.5 shadow-sm"
                   :class="
                     copiedItemId === item.id
                       ? 'bg-status-online text-white'

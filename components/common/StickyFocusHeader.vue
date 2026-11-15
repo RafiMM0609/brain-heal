@@ -41,10 +41,10 @@ function goToFocusPage() {
       </div>
 
       <div class="flex flex-col min-w-0 flex-1">
-        <span class="text-[9px] font-bold uppercase tracking-wider text-primary leading-none">
+        <span class="text-xs font-bold uppercase tracking-wider text-primary leading-none">
           Focus Anchor
         </span>
-        <h4 class="text-xs font-bold text-on-surface truncate leading-tight">
+        <h4 class="text-sm font-bold text-on-surface truncate leading-tight">
           {{ focusStore.activeTaskTitle || 'No active task' }}
         </h4>
       </div>
@@ -55,7 +55,7 @@ function goToFocusPage() {
       <button
         type="button"
         @click="goToFocusPage"
-        class="min-h-11 bg-surface-container-high border border-surface-variant px-2.5 py-1 rounded-full text-xs font-mono font-bold text-primary flex items-center gap-1"
+        class="min-h-11 bg-surface-container-high border border-surface-variant px-3 py-1 rounded-full text-sm font-mono font-bold text-primary flex items-center gap-1"
         title="Open focus session"
       >
         <span>{{ focusStore.formattedTime }}</span>

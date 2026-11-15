@@ -66,7 +66,7 @@ onUnmounted(() => {
     </div>
 
     <nav class="hidden md:flex gap-6 items-center">
-      <NuxtLink to="/execute" class="text-on-surface-variant font-medium hover:text-primary transition-colors duration-200 px-3 py-1 rounded-md text-xs">
+      <NuxtLink to="/execute" class="text-on-surface-variant font-medium hover:text-primary transition-colors duration-200 px-3 py-1 rounded-md text-sm font-semibold">
         Focus Mode
       </NuxtLink>
     </nav>
@@ -86,7 +86,7 @@ onUnmounted(() => {
 
       <!-- Upstash Cloud Sync Status Badge -->
       <div
-        class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs border transition-all"
+        class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs sm:text-sm border transition-all"
         :class="isRedisConnected ? 'bg-status-online-surface border-status-online/40 text-status-online' : 'bg-status-warn-surface border-status-warn/40 text-status-warn'"
         :title="isRedisConnected ? `Upstash Redis Connected (${redisLatency !== null ? redisLatency + 'ms latency' : 'active'})` : 'Upstash disconnected (local memory fallback)'"
       >
@@ -94,7 +94,7 @@ onUnmounted(() => {
           class="w-2 h-2 rounded-full transition-colors"
           :class="isRedisConnected ? 'bg-status-online' : 'bg-status-warn'"
         />
-        <span class="text-[11px] font-semibold">
+        <span class="text-xs font-semibold">
           {{ isRedisConnected ? 'Synced' : 'Offline' }}
         </span>
       </div>
@@ -181,23 +181,23 @@ onUnmounted(() => {
                   <h4 class="text-sm font-bold text-on-surface truncate">
                     {{ authStore.user?.name || 'Guest User' }}
                   </h4>
-                  <span v-if="authStore.user?.isGuest" class="text-[9px] px-1.5 py-0.5 bg-primary-fixed text-on-primary-fixed rounded font-bold uppercase shrink-0">
+                  <span v-if="authStore.user?.isGuest" class="text-xs px-1.5 py-0.5 bg-primary-fixed text-on-primary-fixed rounded font-bold uppercase shrink-0">
                     GUEST
                   </span>
                 </div>
-                <p class="text-xs text-on-surface-variant truncate mt-0.5">
+                <p class="text-sm text-on-surface-variant truncate mt-0.5">
                   {{ authStore.user?.email || (authStore.user?.isGuest ? 'guest@cognitivelab.local' : 'No email set') }}
                 </p>
               </div>
             </div>
 
             <!-- Cloud Storage Status Info -->
-            <div class="my-2 p-2.5 rounded-xl bg-surface-container-low/70 border border-surface-variant flex items-center justify-between text-xs">
+            <div class="my-2 p-2.5 rounded-xl bg-surface-container-low/70 border border-surface-variant flex items-center justify-between text-sm">
               <div class="flex items-center gap-2">
                 <Icon name="material-symbols:cloud-done" class="text-[18px]" :class="isRedisConnected ? 'text-emerald-500' : 'text-amber-500'" />
                 <span class="font-medium text-on-surface">Upstash Storage</span>
               </div>
-              <span class="text-[10px] font-mono px-2 py-0.5 rounded-full font-bold" :class="isRedisConnected ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'">
+              <span class="text-xs font-mono px-2 py-0.5 rounded-full font-bold" :class="isRedisConnected ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'">
                 {{ isRedisConnected ? 'Connected' : 'Offline' }}
               </span>
             </div>

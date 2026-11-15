@@ -211,9 +211,9 @@ function selectQuadrant(quadrant: QuadrantType) {
 
         <!-- Task Header Title -->
         <div class="px-3 py-2 border-b border-surface-variant/60 mb-2">
-          <div class="text-[10px] font-bold uppercase tracking-wider text-outline mb-0.5 flex items-center justify-between">
+          <div class="text-xs font-bold uppercase tracking-wider text-outline mb-0.5 flex items-center justify-between">
             <span>Organize Task</span>
-            <span class="px-2 py-0.5 bg-surface-container-high rounded text-[10px] font-mono capitalize">
+            <span class="px-2 py-0.5 bg-surface-container-high rounded text-xs font-mono capitalize">
               {{ task.quadrant }}
             </span>
           </div>
@@ -245,11 +245,11 @@ function selectQuadrant(quadrant: QuadrantType) {
                 <Icon :name="q.icon" :class="[isMobile ? 'text-[18px]' : 'text-[16px]', q.iconColorClass]" />
               </div>
               <div class="min-w-0">
-                <div class="font-medium leading-tight flex items-center gap-1.5" :class="isMobile ? 'text-sm' : 'text-xs'">
+                <div class="font-medium leading-tight flex items-center gap-1.5" :class="isMobile ? 'text-base' : 'text-sm'">
                   <span>{{ q.label }}</span>
-                  <span v-if="task.quadrant === q.id" class="text-[11px] font-normal text-primary">✓</span>
+                  <span v-if="task.quadrant === q.id" class="text-xs font-normal text-primary">✓</span>
                 </div>
-                <div class="text-[10px] text-outline truncate mt-0.5">
+                <div class="text-xs text-outline truncate mt-0.5">
                   {{ q.subtitle }}
                 </div>
               </div>
