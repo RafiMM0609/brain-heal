@@ -77,7 +77,7 @@ async function handleGuestAccess() {
           required
           placeholder="Alex Rivera"
           :disabled="isLoading"
-          class="w-full min-h-12 px-3 bg-surface-container-low border border-surface-variant rounded-lg text-body-md text-on-surface focus:ring-2 focus:ring-primary focus:bg-surface-bright disabled:opacity-50"
+          class="w-full min-h-12 px-3.5 bg-surface-container-low border border-surface-variant rounded-xl text-base text-on-surface focus:ring-2 focus:ring-primary focus:bg-surface-bright disabled:opacity-50"
         >
       </div>
 
@@ -95,7 +95,7 @@ async function handleGuestAccess() {
           required
           placeholder="you@example.com"
           :disabled="isLoading"
-          class="w-full min-h-12 px-3 bg-surface-container-low border border-surface-variant rounded-lg text-body-md text-on-surface focus:ring-2 focus:ring-primary focus:bg-surface-bright disabled:opacity-50"
+          class="w-full min-h-12 px-3.5 bg-surface-container-low border border-surface-variant rounded-xl text-base text-on-surface focus:ring-2 focus:ring-primary focus:bg-surface-bright disabled:opacity-50"
         >
       </div>
 
@@ -113,7 +113,7 @@ async function handleGuestAccess() {
             placeholder="••••••••"
             :disabled="isLoading"
             aria-describedby="register-password-hint"
-            class="w-full min-h-12 pl-3 pr-12 bg-surface-container-low border border-surface-variant rounded-lg text-body-md text-on-surface focus:ring-2 focus:ring-primary focus:bg-surface-bright disabled:opacity-50"
+            class="w-full min-h-12 pl-3.5 pr-12 bg-surface-container-low border border-surface-variant rounded-xl text-base text-on-surface focus:ring-2 focus:ring-primary focus:bg-surface-bright disabled:opacity-50"
           >
           <button
             type="button"

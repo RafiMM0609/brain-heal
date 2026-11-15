@@ -95,7 +95,7 @@ function selectNextTask(id: string, title: string) {
             enterkeyhint="done"
             placeholder="Any leftover thoughts or next steps? (optional)"
             aria-describedby="closure-offload-hint"
-            class="w-full min-h-12 px-3.5 py-2.5 bg-surface border border-surface-variant rounded-xl text-sm sm:text-base text-on-surface placeholder:text-on-surface-variant/70 focus:border-primary transition-colors"
+            class="w-full min-h-12 px-3.5 py-3 bg-surface border border-surface-variant rounded-xl text-base text-on-surface placeholder:text-on-surface-variant/70 focus:border-primary transition-colors"
           />
           <p id="closure-offload-hint" class="mt-1.5 text-xs text-on-surface-variant">
             Anything you write here lands in your Raw Inbox, so you can stop holding it in your head.

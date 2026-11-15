@@ -302,7 +302,7 @@ const quadrants = computed<QuadrantConfig[]>(() => [
               enterkeyhint="done"
               placeholder="Quick add task..."
               aria-label="Quick add task"
-              class="w-full pl-3 pr-10 py-2 bg-surface-container-low border-none rounded-lg text-body-md text-on-surface focus:ring-2 focus:ring-primary focus:bg-surface-bright transition-all"
+              class="w-full pl-3.5 pr-11 min-h-12 py-3 bg-surface-container-low border border-surface-variant rounded-xl text-base text-on-surface focus:ring-2 focus:ring-primary focus:bg-surface-bright transition-all"
             />
             <button
               @click="handleQuickAdd"

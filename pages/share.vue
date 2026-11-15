@@ -194,7 +194,7 @@ function formatTimeAgo(isoString: string): string {
             v-model="textInput"
             rows="4"
             placeholder="Type or paste text, a phone number, a link or a note…"
-            class="w-full bg-surface border border-outline-variant rounded-xl p-3 text-sm text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all resize-none"
+            class="w-full bg-surface border border-outline-variant rounded-xl p-3 text-base text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all resize-none"
             @keydown.enter.ctrl.exact.prevent="submitText"
             @keydown.enter.meta.exact.prevent="submitText"
           ></textarea>

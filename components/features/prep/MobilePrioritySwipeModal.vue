@@ -391,7 +391,7 @@ onUnmounted(clearExitTimer)
                 enterkeyhint="done"
                 placeholder="Add a task to sort…"
                 aria-label="New task title"
-                class="w-full pl-3 pr-10 py-2.5 bg-surface-container-low border border-surface-variant rounded-xl text-xs text-on-surface focus:ring-2 focus:ring-primary focus:bg-surface-bright transition-all outline-none"
+                class="w-full pl-3.5 pr-11 min-h-12 py-3 bg-surface-container-low border border-surface-variant rounded-xl text-base text-on-surface focus:ring-2 focus:ring-primary focus:bg-surface-bright transition-all outline-none"
               />
               <button
                 @click="handleQuickAdd"
