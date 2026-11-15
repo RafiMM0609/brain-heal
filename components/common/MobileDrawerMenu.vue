@@ -16,7 +16,7 @@ const router = useRouter()
 const authStore = useAuthStore()
 const focusStore = useFocusStore()
 const { isSupported: isPiPSupported, pipWindow, togglePiP } = useDocumentPiP()
-const { requestNotificationPermission } = useAudioNotification()
+const { requestNotificationPermission, isPermissionGranted } = useAudioNotification()
 
 function handleClose() {
   emit('close')
@@ -403,13 +403,24 @@ watch(() => props.isOpen, (open) => {
               <button
                 @click="handleNotifications"
                 class="w-full px-3.5 py-2.5 rounded-xl text-left flex items-center gap-3.5 text-on-surface hover:bg-surface-container-high active:scale-[0.98] transition-all"
+                :class="{ 'bg-primary-fixed/20': isPermissionGranted }"
               >
-                <div class="w-9 h-9 rounded-xl bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0">
-                  <Icon name="material-symbols:notifications" class="text-[20px]" />
+                <div
+                  class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors"
+                  :class="isPermissionGranted ? 'bg-primary text-on-primary shadow-xs' : 'bg-surface-container-high text-on-surface-variant'"
+                >
+                  <Icon :name="isPermissionGranted ? 'material-symbols:notifications-active' : 'material-symbols:notifications'" class="text-[20px]" />
                 </div>
                 <div class="min-w-0 flex-1">
-                  <div class="text-sm font-medium">Enable Notifications</div>
-                  <div class="text-xs text-outline truncate">Get focus & timer completion alerts</div>
+                  <div class="text-sm font-medium flex items-center justify-between">
+                    <span>{{ isPermissionGranted ? 'Notifications Active' : 'Enable Notifications' }}</span>
+                    <span v-if="isPermissionGranted" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-status-online-surface text-status-online border border-status-online/30">
+                      Active
+                    </span>
+                  </div>
+                  <div class="text-xs text-outline truncate">
+                    {{ isPermissionGranted ? 'Focus & timer alerts enabled' : 'Get focus & timer completion alerts' }}
+                  </div>
                 </div>
               </button>
             </div>

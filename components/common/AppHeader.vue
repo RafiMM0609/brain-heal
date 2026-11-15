@@ -10,7 +10,7 @@ const authStore = useAuthStore()
 const router = useRouter()
 const route = useRoute()
 const { pipWindow, isSupported, togglePiP } = useDocumentPiP()
-const { requestNotificationPermission } = useAudioNotification()
+const { requestNotificationPermission, isPermissionGranted } = useAudioNotification()
 const { isConnected: isRedisConnected, latency: redisLatency } = useUpstashStatus()
 const { settings: companionSettings } = useCatCompanion()
 const { isDark, toggle: toggleColorMode } = useColorMode()
@@ -128,10 +128,17 @@ onUnmounted(() => {
 
       <button
         @click="requestNotificationPermission"
-        aria-label="Enable push notifications"
-        class="p-2 min-h-11 min-w-11 text-on-surface-variant hover:bg-surface-container-low rounded-full transition-colors duration-200 flex items-center justify-center"
+        :aria-label="isPermissionGranted ? 'Notifications active' : 'Enable push notifications'"
+        :title="isPermissionGranted ? 'Notifications active' : 'Enable push notifications'"
+        class="p-2 min-h-11 min-w-11 text-on-surface-variant hover:bg-surface-container-low rounded-full transition-colors duration-200 flex items-center justify-center relative"
+        :class="{ 'text-primary': isPermissionGranted }"
       >
-        <Icon name="material-symbols:notifications" class="text-[20px]" aria-hidden="true" />
+        <Icon :name="isPermissionGranted ? 'material-symbols:notifications-active' : 'material-symbols:notifications'" class="text-[20px]" aria-hidden="true" />
+        <span
+          v-if="isPermissionGranted"
+          class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-status-online ring-2 ring-surface"
+          aria-hidden="true"
+        />
       </button>
 
       <!-- User Profile Avatar & Badge / Name Dropdown Trigger -->

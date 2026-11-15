@@ -114,6 +114,10 @@ function onToastPointerDown(e: PointerEvent) {
   const target = e.target as HTMLElement | null
   if (target?.closest('button, a, [role="button"]')) return
 
+  try {
+    el.setPointerCapture(e.pointerId)
+  } catch {}
+
   swipe.active = true
   swipe.pointerId = e.pointerId
   swipe.startY = e.clientY
@@ -133,12 +137,18 @@ function onToastPointerMove(e: PointerEvent) {
   swipe.lastY = e.clientY
   swipe.lastT = e.timeStamp
 
-  swipe.y = e.clientY - swipe.startY
+  const rawY = e.clientY - swipe.startY
+  // Rubber-band resistance if dragging downwards (since dismiss is upward)
+  swipe.y = rawY > 0 ? rawY * 0.25 : rawY
   paintToast(swipe.y, 'none')
 }
 
 function onToastPointerUp(e: PointerEvent) {
   if (!swipe.active || e.pointerId !== swipe.pointerId) return
+
+  try {
+    toastRef.value?.releasePointerCapture(e.pointerId)
+  } catch {}
 
   swipe.active = false
   swipe.pointerId = null
@@ -177,11 +187,11 @@ onUnmounted(() => {
     <Teleport to="body">
       <Transition
         enter-active-class="transition duration-300 ease-out"
-        enter-from-class="transform -translate-y-6 opacity-0 scale-95"
+        enter-from-class="transform -translate-y-8 opacity-0 scale-95"
         enter-to-class="transform translate-y-0 opacity-100 scale-100"
         leave-active-class="transition duration-200 ease-in"
         leave-from-class="transform translate-y-0 opacity-100 scale-100"
-        leave-to-class="transform -translate-y-6 opacity-0 scale-95"
+        leave-to-class="transform -translate-y-8 opacity-0 scale-95"
       >
         <div
           v-if="toast"
@@ -190,7 +200,7 @@ onUnmounted(() => {
           @pointermove="onToastPointerMove"
           @pointerup="onToastPointerUp"
           @pointercancel="onToastPointerUp"
-          class="fixed top-6 left-1/2 -translate-x-1/2 z-[9999] max-w-[92vw] sm:max-w-lg w-auto px-4 sm:px-5 py-3 bg-slate-900/95 text-slate-100 rounded-2xl shadow-2xl border backdrop-blur-md flex items-center gap-3 gesture-surface touch-lock"
+          class="fixed top-[max(1rem,calc(env(safe-area-inset-top,0px)+0.75rem))] left-1/2 -translate-x-1/2 z-[9999] w-[calc(100vw-2rem)] sm:w-auto max-w-[94vw] sm:max-w-lg px-4 sm:px-5 py-3.5 bg-slate-900/95 text-slate-100 rounded-2xl shadow-2xl border backdrop-blur-md flex items-center gap-3 gesture-surface touch-lock select-none"
           :class="variant.border"
           :role="toast.type === 'error' ? 'alert' : 'status'"
           aria-live="polite"
@@ -208,7 +218,7 @@ onUnmounted(() => {
           <button
             v-if="toast.action"
             @click="runAction"
-            class="shrink-0 inline-flex items-center gap-1.5 min-h-9 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-sm font-semibold text-white transition-colors"
+            class="shrink-0 inline-flex items-center gap-1.5 min-h-11 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 text-sm font-semibold text-white transition-all"
           >
             <Icon v-if="toast.action.icon" :name="toast.action.icon" class="text-[16px]" aria-hidden="true" />
             <span>{{ toast.action.label }}</span>
@@ -216,10 +226,10 @@ onUnmounted(() => {
 
           <button
             @click="hideToast"
-            class="text-slate-400 hover:text-slate-200 rounded-lg transition-colors shrink-0 min-h-9 min-w-9 flex items-center justify-center"
+            class="text-slate-400 hover:text-slate-200 rounded-xl transition-all shrink-0 min-h-11 min-w-11 flex items-center justify-center active:scale-90"
             aria-label="Dismiss notification"
           >
-            <Icon name="material-symbols:close" class="text-[18px]" aria-hidden="true" />
+            <Icon name="material-symbols:close" class="text-[20px]" aria-hidden="true" />
           </button>
         </div>
       </Transition>
