@@ -313,6 +313,10 @@ export const useFocusStore = defineStore('focus', () => {
     if (isWorkSession) {
       const ptsToAdd = mode.value === 'work' ? 2 : 1
       addEnergyPoints(ptsToAdd)
+      try {
+        const { addFishTreats } = useCatCompanion()
+        addFishTreats(mode.value === 'work' ? 2 : 1, mode.value === 'work' ? 'Deep Work Selesai' : 'Quick Work Selesai')
+      } catch {}
     }
 
     const notificationTitle = isWorkSession

@@ -1,6 +1,15 @@
 import { ref, computed, watch, onMounted, onUnmounted, getCurrentInstance } from 'vue'
 import { useFocusStore } from '~/stores/useFocusStore'
-import type { CompanionMood, CatTheme, CompanionSettings, CompanionStats } from '~/types/companion'
+import type { CompanionMood, CatTheme, CompanionSettings, CompanionStats, CatAccessory, AccessoryDefinition } from '~/types/companion'
+
+export const ACCESSORY_CATALOG: AccessoryDefinition[] = [
+  { id: 'none', name: 'Polos (Natural)', icon: '🐾', requiredFish: 0, description: 'Tampilan alami tanpa hiasan' },
+  { id: 'glasses', name: 'Study Glasses', icon: '👓', requiredFish: 2, description: 'Kacamata pintar untuk sesi belajar' },
+  { id: 'chef-hat', name: 'Chef Hat', icon: '👨‍🍳', requiredFish: 5, description: 'Koki handal penyaji camilan lezat' },
+  { id: 'crown', name: 'Royal Crown', icon: '👑', requiredFish: 9, description: 'Mahkota emas master fokus' },
+  { id: 'sleep-cap', name: 'Nightcap', icon: '💤', requiredFish: 14, description: 'Topi tidur santai untuk recovery' },
+  { id: 'scarf', name: 'Cozy Scarf', icon: '🧣', requiredFish: 20, description: 'Syal rajut hangat penjaga kenyamanan' }
+]
 
 const DEFAULT_SETTINGS: CompanionSettings = {
   enabled: true,
@@ -9,18 +18,24 @@ const DEFAULT_SETTINGS: CompanionSettings = {
   isMinimized: false,
   isRoaming: true,
   theme: 'orange',
-  position: null
+  position: null,
+  accessory: 'none',
+  unlockedAccessories: ['none']
 }
 
 const DEFAULT_STATS: CompanionStats = {
   pets: 0,
-  keystrokes: 0
+  keystrokes: 0,
+  fishTreats: 2, // 2 initial welcome treats to let user try immediately
+  fishFed: 0,
+  friendshipLevel: 1
 }
 
 // Global shared state across components
 const settings = ref<CompanionSettings>({ ...DEFAULT_SETTINGS })
 const stats = ref<CompanionStats>({ ...DEFAULT_STATS })
 const isPetted = ref<boolean>(false)
+const isEating = ref<boolean>(false)
 const isTyping = ref<boolean>(false)
 const isHeld = ref<boolean>(false)
 const isWalking = ref<boolean>(false)
@@ -28,11 +43,13 @@ const walkingDirection = ref<'left' | 'right'>('right')
 const lastKeyTimestamp = ref<number>(0)
 const speechMessage = ref<string>('Meow! Ready to focus together? 🐾')
 const hearts = ref<Array<{ id: number; x: number; y: number }>>([])
+const floatingRewards = ref<Array<{ id: number; x: number; y: number; icon: string; text: string }>>([])
 
 let heartIdCounter = 0
 let audioCtx: AudioContext | null = null
 let typingTimeout: ReturnType<typeof setTimeout> | null = null
 let pettedTimeout: ReturnType<typeof setTimeout> | null = null
+let eatingTimeout: ReturnType<typeof setTimeout> | null = null
 let messageCycleTimeout: ReturnType<typeof setTimeout> | null = null
 
 function getAudioContext(): AudioContext | null {
@@ -60,13 +77,11 @@ function playMeowSound() {
     const osc = ctx.createOscillator()
     const gain = ctx.createGain()
 
-    // Characteristic cat mew pitch contour (slight rise then gentle drop)
     osc.type = 'sine'
     osc.frequency.setValueAtTime(460, now)
     osc.frequency.exponentialRampToValueAtTime(740, now + 0.12)
     osc.frequency.exponentialRampToValueAtTime(620, now + 0.35)
 
-    // Gentle volume envelope
     gain.gain.setValueAtTime(0.001, now)
     gain.gain.exponentialRampToValueAtTime(0.08, now + 0.08)
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4)
@@ -97,9 +112,8 @@ function playPurrSound() {
     osc.type = 'triangle'
     osc.frequency.setValueAtTime(75, now)
 
-    // LFO for rhythmic rumble
     lfo.type = 'sine'
-    lfo.frequency.setValueAtTime(24, now) // ~24 purr rumbles per second
+    lfo.frequency.setValueAtTime(24, now)
 
     lfoGain.gain.setValueAtTime(0.04, now)
     mainGain.gain.setValueAtTime(0.05, now)
@@ -147,6 +161,49 @@ function playPawTapSound() {
   }
 }
 
+// Synthesizes a cute little munch / crunch sound when feeding Mochi
+function playEatingSound() {
+  if (!settings.value.soundEnabled) return
+  try {
+    const ctx = getAudioContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+
+    // 3 small rhythmic bites
+    ;[0, 0.12, 0.24].forEach((offset, idx) => {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = 'triangle'
+      const freq = 420 + idx * 50
+      osc.frequency.setValueAtTime(freq, now + offset)
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.4, now + offset + 0.04)
+
+      gain.gain.setValueAtTime(0.04, now + offset)
+      gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.06)
+
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start(now + offset)
+      osc.stop(now + offset + 0.07)
+    })
+
+    setTimeout(() => {
+      playPurrSound()
+    }, 320)
+  } catch (err) {
+    console.debug('[CatCompanion] Audio eating failed:', err)
+  }
+}
+
+function calculateFriendshipLevel(fedCount: number): number {
+  if (fedCount >= 20) return 6
+  if (fedCount >= 14) return 5
+  if (fedCount >= 9) return 4
+  if (fedCount >= 5) return 3
+  if (fedCount >= 2) return 2
+  return 1
+}
+
 export function useCatCompanion() {
   const focusStore = useFocusStore()
 
@@ -155,11 +212,24 @@ export function useCatCompanion() {
     try {
       const savedSettings = localStorage.getItem('neuralflow_cat_companion_settings')
       if (savedSettings) {
-        settings.value = { ...DEFAULT_SETTINGS, ...JSON.parse(savedSettings) }
+        const parsed = JSON.parse(savedSettings)
+        settings.value = {
+          ...DEFAULT_SETTINGS,
+          ...parsed,
+          accessory: parsed.accessory || 'none',
+          unlockedAccessories: Array.isArray(parsed.unlockedAccessories) ? parsed.unlockedAccessories : ['none']
+        }
       }
       const savedStats = localStorage.getItem('neuralflow_cat_companion_stats')
       if (savedStats) {
-        stats.value = { ...DEFAULT_STATS, ...JSON.parse(savedStats) }
+        const parsed = JSON.parse(savedStats)
+        stats.value = {
+          ...DEFAULT_STATS,
+          ...parsed,
+          fishTreats: typeof parsed.fishTreats === 'number' ? parsed.fishTreats : DEFAULT_STATS.fishTreats,
+          fishFed: typeof parsed.fishFed === 'number' ? parsed.fishFed : 0,
+          friendshipLevel: typeof parsed.friendshipLevel === 'number' ? parsed.friendshipLevel : 1
+        }
       }
     } catch (e) {
       console.warn('Failed to parse cat companion storage:', e)
@@ -178,8 +248,20 @@ export function useCatCompanion() {
     }
   }
 
+  function checkUnlockAccessories(): string | null {
+    let newlyUnlocked: string | null = null
+    ACCESSORY_CATALOG.forEach((item) => {
+      if (stats.value.fishFed >= item.requiredFish && !settings.value.unlockedAccessories.includes(item.id)) {
+        settings.value.unlockedAccessories.push(item.id)
+        newlyUnlocked = item.name
+      }
+    })
+    return newlyUnlocked
+  }
+
   // Reactive Mood determination
   const mood = computed<CompanionMood>(() => {
+    if (isEating.value) return 'eating'
     if (isHeld.value) return 'held'
     if (isPetted.value) return 'petted'
 
@@ -209,7 +291,7 @@ export function useCatCompanion() {
   // Dialogue lines per mood
   const moodMessages: Record<CompanionMood, string[]> = {
     idle: [
-      'Ready when you are! Click me for pets 🐾',
+      'Ready when you are! Klik untuk elus atau beri makan 🐾',
       'Hydrate and relax your shoulders! 💧',
       'Small steps every day lead to big results ✨',
       'Watching over your brain healing process 🌸'
@@ -243,6 +325,12 @@ export function useCatCompanion() {
       'Meow! You are doing your best, keep it up! 🌸',
       '*Happy purrs and soft ear twitches* 🐾'
     ],
+    eating: [
+      'Nom nom nom! Ikan favoritku! Enak banget! 🐟💖',
+      'Nyam nyam nyam! Makasih yaa camilannya! 🐾✨',
+      'Purrrrr... energi Mochi bertambah 100%! ⚡😻',
+      '*crunch crunch* Rasa salmon paling juara! 🍣🌟'
+    ],
     walking: [
       'Strolling around to stretch my tiny paws! 🐾',
       'Sniffing out some good productivity vibes... 🌸',
@@ -273,14 +361,12 @@ export function useCatCompanion() {
     stats.value.pets += 1
     saveStats()
 
-    // Trigger audio
     if (Math.random() > 0.4) {
       playPurrSound()
     } else {
       playMeowSound()
     }
 
-    // Spawn heart particle
     const heart = {
       id: ++heartIdCounter,
       x: Math.floor(Math.random() * 40) - 20,
@@ -300,9 +386,86 @@ export function useCatCompanion() {
     }, 2400)
   }
 
-  // Keyboard handler for reactive Bongo Typing
+  // Feed Mochi with fish treats
+  function feedCat(): boolean {
+    if (stats.value.fishTreats <= 0) {
+      updateSpeechMessage('Belum ada ikan! Selesaikan sesi fokus atau task untuk dapat ikan 🐟✨')
+      return false
+    }
+
+    stats.value.fishTreats -= 1
+    stats.value.fishFed += 1
+    stats.value.friendshipLevel = calculateFriendshipLevel(stats.value.fishFed)
+
+    const newlyUnlocked = checkUnlockAccessories()
+    saveStats()
+    saveSettings()
+
+    playEatingSound()
+
+    isEating.value = true
+    if (eatingTimeout) clearTimeout(eatingTimeout)
+    eatingTimeout = setTimeout(() => {
+      isEating.value = false
+      updateSpeechMessage()
+    }, 2600)
+
+    const rewardId = ++heartIdCounter
+    floatingRewards.value.push({
+      id: rewardId,
+      x: Math.floor(Math.random() * 30) - 15,
+      y: -25,
+      icon: '🐟',
+      text: '+1 Nom Nom!'
+    })
+    setTimeout(() => {
+      floatingRewards.value = floatingRewards.value.filter(r => r.id !== rewardId)
+    }, 1800)
+
+    if (newlyUnlocked) {
+      updateSpeechMessage(`Level Up! Aksesoris baru terbuka: ${newlyUnlocked}! 🎉✨`)
+    } else {
+      updateSpeechMessage()
+    }
+
+    return true
+  }
+
+  // Add fish treats (e.g. from task completion, Pomodoro finish, typing milestone)
+  function addFishTreats(count = 1, reason?: string) {
+    stats.value.fishTreats += count
+    saveStats()
+
+    const treatId = ++heartIdCounter
+    floatingRewards.value.push({
+      id: treatId,
+      x: Math.floor(Math.random() * 30) - 15,
+      y: -30,
+      icon: '🐟',
+      text: `+${count} Fish!`
+    })
+    setTimeout(() => {
+      floatingRewards.value = floatingRewards.value.filter(r => r.id !== treatId)
+    }, 2200)
+
+    if (reason) {
+      updateSpeechMessage(`+${count} Ikan! (${reason}) 🐟🐾`)
+    }
+  }
+
+  // Set accessory
+  function setAccessory(acc: CatAccessory) {
+    if (settings.value.unlockedAccessories.includes(acc) || acc === 'none') {
+      settings.value.accessory = acc
+      saveSettings()
+      playMeowSound()
+      const item = ACCESSORY_CATALOG.find(a => a.id === acc)
+      updateSpeechMessage(acc === 'none' ? 'Mochi tampil natural! 🐾' : `Mochi sekarang pakai ${item?.name || acc}! ✨😻`)
+    }
+  }
+
+  // Keyboard handler for reactive Bongo Typing & typing milestone treats
   function handleKeyDown(e: KeyboardEvent) {
-    // Ignore stand-alone modifier keys
     if (['Control', 'Shift', 'Alt', 'Meta', 'CapsLock', 'Tab'].includes(e.key)) return
 
     stats.value.keystrokes += 1
@@ -310,15 +473,19 @@ export function useCatCompanion() {
       saveStats()
     }
 
+    // Award bonus treat every 150 keystrokes of active writing
+    if (stats.value.keystrokes % 150 === 0) {
+      addFishTreats(1, 'Bonus ngetik rajin')
+    }
+
     lastKeyTimestamp.value = Date.now()
 
     if (!isTyping.value) {
       isTyping.value = true
-      // Only play paw tap if enabled and not flooded
       if (Math.random() < 0.35) {
         playPawTapSound()
       }
-      if (!isPetted.value) {
+      if (!isPetted.value && !isEating.value) {
         updateSpeechMessage()
       }
     } else if (Math.random() < 0.2) {
@@ -328,7 +495,7 @@ export function useCatCompanion() {
     if (typingTimeout) clearTimeout(typingTimeout)
     typingTimeout = setTimeout(() => {
       isTyping.value = false
-      if (!isPetted.value) {
+      if (!isPetted.value && !isEating.value) {
         updateSpeechMessage()
       }
     }, 650)
@@ -398,9 +565,8 @@ export function useCatCompanion() {
       if (typeof window !== 'undefined') {
         window.addEventListener('keydown', handleKeyDown, { passive: true })
       }
-      // Periodic random wholesome thought every 45s
       messageCycleTimeout = setInterval(() => {
-        if (!isTyping.value && !isPetted.value) {
+        if (!isTyping.value && !isPetted.value && !isEating.value) {
           updateSpeechMessage()
         }
       }, 45000)
@@ -412,10 +578,10 @@ export function useCatCompanion() {
       }
       if (typingTimeout) clearTimeout(typingTimeout)
       if (pettedTimeout) clearTimeout(pettedTimeout)
+      if (eatingTimeout) clearTimeout(eatingTimeout)
       if (messageCycleTimeout) clearInterval(messageCycleTimeout)
     })
   } else if (typeof window !== 'undefined') {
-    // If called outside setup (e.g. testing), register listener directly
     window.addEventListener('keydown', handleKeyDown, { passive: true })
   }
 
@@ -424,13 +590,19 @@ export function useCatCompanion() {
     stats,
     mood,
     isPetted,
+    isEating,
     isTyping,
     isHeld,
     isWalking,
     walkingDirection,
     speechMessage,
     hearts,
+    floatingRewards,
+    accessoryCatalog: ACCESSORY_CATALOG,
     petCat,
+    feedCat,
+    addFishTreats,
+    setAccessory,
     toggleCompanion,
     toggleSound,
     toggleMinimize,

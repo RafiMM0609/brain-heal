@@ -6,6 +6,7 @@ import type { CatTheme } from '~/types/companion'
 
 const {
   settings,
+  stats,
   mood,
   isTyping,
   isHeld,
@@ -13,7 +14,11 @@ const {
   walkingDirection,
   speechMessage,
   hearts,
+  floatingRewards,
+  accessoryCatalog,
   petCat,
+  feedCat,
+  setAccessory,
   toggleSound,
   toggleCompanion,
   toggleRoaming,
@@ -27,6 +32,7 @@ const companionRef = ref<HTMLElement | null>(null)
 const isHovered = ref<boolean>(false)
 const showSpeechBubble = ref<boolean>(false)
 const showPaletteMenu = ref<boolean>(false)
+const showWardrobe = ref<boolean>(false)
 let speechBubbleTimer: ReturnType<typeof setTimeout> | null = null
 
 // Position coordinates in pixels (pure transparent pet)
@@ -57,6 +63,11 @@ function displaySpeechBubble(durationMs = 3800) {
   speechBubbleTimer = setTimeout(() => {
     showSpeechBubble.value = false
   }, durationMs)
+}
+
+function handleFeedCat() {
+  feedCat()
+  displaySpeechBubble(3500)
 }
 
 // Initialize position to bottom shelf
@@ -264,7 +275,7 @@ onUnmounted(() => {
           transition: isWalking && !isDragging ? 'left 3.5s cubic-bezier(0.25, 1, 0.5, 1)' : (isDragging ? 'none' : 'transform 0.15s ease-out')
         }"
         @mouseenter="isHovered = true"
-        @mouseleave="isHovered = false; showPaletteMenu = false"
+        @mouseleave="isHovered = false; showPaletteMenu = false; showWardrobe = false"
         @pointerdown="onPointerDown"
       >
         <!-- ================= FLOATING SPEECH BUBBLE ================= -->
@@ -296,6 +307,32 @@ onUnmounted(() => {
               title="Pet Cat (Headpat)"
             >
               <Icon name="material-symbols:favorite" class="text-[14px]" />
+            </button>
+
+            <!-- Feed Mochi Button with Treat Badge -->
+            <button
+              @click.stop="handleFeedCat"
+              class="w-7 h-7 rounded-full flex items-center justify-center hover:bg-amber-500/10 transition-colors relative"
+              :class="stats.fishTreats > 0 ? 'text-amber-500 hover:scale-110 active:scale-95' : 'text-on-surface-variant/40'"
+              :title="`Beri Makan Mochi (${stats.fishTreats} ikan tersedia)`"
+            >
+              <span class="text-[15px] select-none">🐟</span>
+              <span
+                v-if="stats.fishTreats > 0"
+                class="absolute -top-1 -right-1 text-[9px] font-extrabold px-1 min-w-[14px] h-[14px] rounded-full bg-amber-500 text-white flex items-center justify-center leading-none shadow-xs pointer-events-none"
+              >
+                {{ stats.fishTreats }}
+              </span>
+            </button>
+
+            <!-- Wardrobe / Accessories Button -->
+            <button
+              @click.stop="showWardrobe = !showWardrobe; showPaletteMenu = false"
+              class="w-6 h-6 rounded-full flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-surface-container transition-colors"
+              :class="{ 'bg-surface-container text-primary font-bold': showWardrobe }"
+              title="Lemari Aksesoris Mochi (Wardrobe)"
+            >
+              <Icon name="material-symbols:checkroom" class="text-[15px]" />
             </button>
 
             <!-- Walk / Sit Toggle -->
@@ -375,6 +412,56 @@ onUnmounted(() => {
           </div>
         </Transition>
 
+        <!-- Wardrobe / Accessories Popup Panel -->
+        <Transition name="fade">
+          <div
+            v-if="showWardrobe && isHovered"
+            class="absolute -top-48 z-50 w-64 p-3 bg-surface-bright/95 backdrop-blur-xl border border-surface-variant/90 rounded-2xl shadow-2xl pointer-events-auto flex flex-col gap-2 text-on-surface animate-in fade-in zoom-in-95 duration-150"
+            @pointerdown.stop
+          >
+            <!-- Header with Friendship Level & Fish Fed -->
+            <div class="flex items-center justify-between border-b border-surface-variant/60 pb-1.5">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold text-primary">Lv. {{ stats.friendshipLevel }} Persahabatan</span>
+              </div>
+              <span class="text-[10px] font-bold text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-full">
+                🐟 {{ stats.fishFed }} dimakan
+              </span>
+            </div>
+
+            <!-- Accessories Grid -->
+            <div class="grid grid-cols-3 gap-1.5 max-h-36 overflow-y-auto pr-0.5">
+              <button
+                v-for="item in accessoryCatalog"
+                :key="item.id"
+                @click.stop="settings.unlockedAccessories.includes(item.id) ? setAccessory(item.id) : null"
+                class="p-1.5 rounded-xl border flex flex-col items-center gap-0.5 transition-all text-center relative"
+                :class="[
+                  settings.accessory === item.id
+                    ? 'border-primary bg-primary/10 text-primary font-bold shadow-xs'
+                    : settings.unlockedAccessories.includes(item.id)
+                    ? 'border-surface-variant hover:bg-surface-container-high text-on-surface'
+                    : 'border-surface-variant/40 bg-surface-container-low/40 opacity-50 cursor-not-allowed text-outline'
+                ]"
+                :title="settings.unlockedAccessories.includes(item.id) ? item.description : `Butuh ${item.requiredFish} ikan untuk membuka`"
+              >
+                <span class="text-base leading-none">{{ item.icon }}</span>
+                <span class="text-[10px] leading-tight truncate w-full">{{ item.name }}</span>
+                <span
+                  v-if="!settings.unlockedAccessories.includes(item.id)"
+                  class="text-[9px] text-amber-600 font-bold"
+                >
+                  🔒 {{ item.requiredFish }} 🐟
+                </span>
+                <span
+                  v-else-if="settings.accessory === item.id"
+                  class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-primary"
+                />
+              </button>
+            </div>
+          </div>
+        </Transition>
+
         <!-- ================= FLOATING HEARTS ON CLICK ================= -->
         <TransitionGroup name="heart">
           <div
@@ -388,11 +475,25 @@ onUnmounted(() => {
           </div>
         </TransitionGroup>
 
+        <!-- ================= FLOATING REWARDS ON FEED / TREAT ================= -->
+        <TransitionGroup name="heart">
+          <div
+            v-for="r in floatingRewards"
+            :key="r.id"
+            class="absolute pointer-events-none z-30 font-bold flex items-center gap-1 text-sm floating-heart"
+            :style="{ transform: `translate(${r.x}px, ${r.y}px)` }"
+          >
+            <span>{{ r.icon }}</span>
+            <span class="text-[11px] text-amber-500 font-black drop-shadow-xs">{{ r.text }}</span>
+          </div>
+        </TransitionGroup>
+
         <!-- ================= PURE VECTOR CAT SPRITE ================= -->
         <div class="relative flex items-center justify-center transition-transform group-hover:scale-105 active:scale-95">
           <FocusCatSvg
             :mood="mood"
             :theme="settings.theme"
+            :accessory="settings.accessory"
             :width="135"
             :height="112"
             class="filter drop-shadow-md transition-all duration-300"

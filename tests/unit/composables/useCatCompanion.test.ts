@@ -82,4 +82,36 @@ describe('composables/useCatCompanion', () => {
     setTheme('calico')
     expect(settings.value.theme).toBe('calico')
   })
+
+  it('manages fish treats and feeding interaction', () => {
+    const { stats, mood, feedCat, addFishTreats, settings, setAccessory } = useCatCompanion()
+
+    stats.value.fishTreats = 1
+    stats.value.fishFed = 0
+
+    // Feed Mochi
+    const fed = feedCat()
+    expect(fed).toBe(true)
+    expect(stats.value.fishTreats).toBe(0)
+    expect(stats.value.fishFed).toBe(1)
+    expect(mood.value).toBe('eating')
+
+    // Cannot feed with 0 treats
+    const fedAgain = feedCat()
+    expect(fedAgain).toBe(false)
+
+    // Add treats
+    addFishTreats(2, 'Testing Reward')
+    expect(stats.value.fishTreats).toBe(2)
+
+    // Feeding to unlock level 2 accessory (requiredFish: 2)
+    feedCat()
+    expect(stats.value.fishFed).toBe(2)
+    expect(stats.value.friendshipLevel).toBe(2)
+    expect(settings.value.unlockedAccessories).toContain('glasses')
+
+    // Equip unlocked accessory
+    setAccessory('glasses')
+    expect(settings.value.accessory).toBe('glasses')
+  })
 })

@@ -87,6 +87,12 @@ export const useTaskStore = defineStore('tasks', () => {
     const task = tasks.value.find(t => t.id === taskId)
     if (task) {
       task.completed = !task.completed
+      if (task.completed) {
+        try {
+          const { addFishTreats } = useCatCompanion()
+          addFishTreats(1, 'Task Selesai')
+        } catch {}
+      }
       try {
         await apiFetch(`/api/tasks/${taskId}`, {
           method: 'PATCH',
