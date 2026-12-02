@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useFocusStore } from '~/stores/useFocusStore'
 import { useTaskDetailModal } from '~/composables/useTaskDetailModal'
 import { useTaskActions } from '~/composables/useTaskActions'
+import { useDeviceIntegrations } from '~/composables/useDeviceIntegrations'
 import { useToast } from '~/composables/useToast'
 import { copyTextToClipboard } from '~/utils/clipboard'
 import type { QuadrantType } from '~/types/task'
@@ -10,8 +12,10 @@ import AppModal from '~/components/ui/AppModal.vue'
 const router = useRouter()
 const focusStore = useFocusStore()
 const { deleteTaskWithUndo } = useTaskActions()
+const { canNativeShare, shareNative } = useDeviceIntegrations()
 const { showToast } = useToast()
 const { isModalOpen, selectedTask, closeTaskDetail } = useTaskDetailModal()
+const supportsShare = computed(() => canNativeShare())
 
 function handleFocus() {
   if (!selectedTask.value) return
@@ -31,6 +35,17 @@ async function handleCopy() {
   if (!selectedTask.value) return
   const ok = await copyTextToClipboard(selectedTask.value.title)
   showToast(ok ? 'Task copied to clipboard' : 'Could not copy to clipboard', ok ? 'success' : 'error')
+}
+
+async function handleShare() {
+  if (!selectedTask.value) return
+  const result = await shareNative({
+    title: 'NeuralFlow Task',
+    text: selectedTask.value.title
+  })
+  if (result === 'unsupported') {
+    await handleCopy()
+  }
 }
 
 function getQuadrantLabel(quadrant: QuadrantType) {
@@ -110,6 +125,15 @@ function getQuadrantColorClass(quadrant: QuadrantType) {
         >
           <Icon name="material-symbols:content-copy" class="text-[20px]" aria-hidden="true" />
           <span>Copy</span>
+        </button>
+        <button
+          v-if="supportsShare"
+          type="button"
+          @click="handleShare"
+          class="min-h-12 px-4 py-3.5 bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant font-semibold text-sm rounded-xl transition-all duration-200 flex items-center justify-center gap-2 border border-surface-variant active:scale-[0.99]"
+        >
+          <Icon name="material-symbols:ios-share" class="text-[20px]" aria-hidden="true" />
+          <span>Share</span>
         </button>
       </div>
     </div>
