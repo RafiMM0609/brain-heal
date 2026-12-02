@@ -68,7 +68,7 @@ function selectMode(mode: typeof modeOptions[number]['key'], minutes: number) {
 
     <!-- Duration Mode Switcher -->
     <div
-      class="w-full max-w-sm sm:max-w-lg p-1.5 bg-surface-container-low/90 backdrop-blur-md rounded-2xl mb-4 border border-surface-variant grid grid-cols-4 gap-1 shadow-sm"
+      class="w-full max-w-sm sm:max-w-lg p-1.5 bg-surface-container-low rounded-2xl mb-4 border border-surface-variant grid grid-cols-4 gap-1 shadow-sm"
       role="group"
       aria-label="Session length"
     >
@@ -87,12 +87,9 @@ function selectMode(mode: typeof modeOptions[number]['key'], minutes: number) {
       </button>
     </div>
 
-    <!-- Large SVG Circular Pomodoro Timer with Ambient Glow -->
+    <!-- Large SVG Circular Pomodoro Timer -->
     <div class="relative w-64 h-64 sm:w-72 sm:h-72 md:w-80 md:h-80 flex items-center justify-center mb-6 sm:mb-8">
-      <!-- Ambient Backlight Blur Glow -->
-      <div class="absolute inset-4 rounded-full bg-gradient-to-tr from-primary/10 via-secondary/15 to-transparent blur-2xl pointer-events-none" />
-
-      <svg class="absolute inset-0 w-full h-full transform -rotate-90 drop-shadow-sm" viewBox="0 0 300 300">
+      <svg class="absolute inset-0 w-full h-full transform -rotate-90" viewBox="0 0 300 300">
         <!-- Background Track Circle -->
         <circle cx="150" cy="150" r="140" fill="none" stroke="#e1e3e4" stroke-width="12" class="opacity-60" />
         <!-- Animated Progress Arc Circle -->
@@ -110,7 +107,7 @@ function selectMode(mode: typeof modeOptions[number]['key'], minutes: number) {
       </svg>
 
       <div class="text-center z-10 relative flex flex-col items-center justify-center">
-        <div class="text-display-lg font-bold text-primary tracking-tight font-mono text-5xl sm:text-6xl md:text-7xl drop-shadow-sm" role="timer" aria-live="off" :aria-label="`Time remaining ${focusStore.formattedTime}`">
+        <div class="text-display-lg font-bold text-primary tracking-tight font-mono text-5xl sm:text-6xl md:text-7xl" role="timer" aria-live="off" :aria-label="`Time remaining ${focusStore.formattedTime}`">
           {{ focusStore.formattedTime }}
         </div>
         <div class="text-sm font-semibold px-3 py-1 rounded-full text-on-surface-variant bg-surface-container-high/80 border border-surface-variant/50 inline-block mt-2 shadow-2xs">
@@ -144,10 +141,6 @@ function selectMode(mode: typeof modeOptions[number]['key'], minutes: number) {
 
         <!-- Play / Pause Main Button -->
         <div class="relative">
-          <div
-            v-if="focusStore.isRunning"
-            class="absolute -inset-1.5 rounded-full bg-primary/25 animate-ping pointer-events-none"
-          />
           <button
             @click="focusStore.isRunning ? focusStore.pauseTimer() : focusStore.startTimer()"
             class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-xl hover:shadow-2xl hover:opacity-95 transition-all active:scale-95 relative z-10 border-2 border-surface-bright group"

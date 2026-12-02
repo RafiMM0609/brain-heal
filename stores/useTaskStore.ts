@@ -91,7 +91,9 @@ export const useTaskStore = defineStore('tasks', () => {
         try {
           const { addFishTreats } = useCatCompanion()
           addFishTreats(1, 'Task Selesai')
-        } catch {}
+        } catch {
+          // Companion composable may be unavailable in isolated test runs.
+        }
       }
       try {
         await apiFetch(`/api/tasks/${taskId}`, {
@@ -172,9 +174,12 @@ export const useTaskStore = defineStore('tasks', () => {
     }
   }
 
-  // Fetch tasks when running in client context
+  // Fetch tasks when running in client context (skip auth pages to avoid 401 noise)
   if (import.meta.client) {
-    fetchTasks()
+    const path = window.location.pathname
+    if (path !== '/login' && path !== '/register') {
+      fetchTasks()
+    }
   }
 
   return {

@@ -1,7 +1,6 @@
 import { requireSession, getUserRedisKey } from '~/server/utils/auth'
 import { REDIS_KEYS, DEFAULT_TASKS } from '~/server/utils/redis'
 import { hashClear, listCollection, putCollectionItem } from '~/server/utils/store'
-import { syncBus } from '~/server/utils/bus'
 import type { TaskItem } from '~/types/task'
 
 export default defineEventHandler(async (event) => {
@@ -29,8 +28,6 @@ export default defineEventHandler(async (event) => {
   if (!cleared && remaining.length > 0) {
     throw createError({ statusCode: 500, statusMessage: 'Failed to clear tasks.' })
   }
-
-  syncBus.emitSync(event, 'tasks', 'delete', user.id)
 
   return { success: true, tasks: remaining }
 })

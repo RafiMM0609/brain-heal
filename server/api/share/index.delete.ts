@@ -1,7 +1,6 @@
 import { requireSession, getUserRedisKey } from '~/server/utils/auth'
 import { REDIS_KEYS, redisDel } from '~/server/utils/redis'
 import { deleteCollectionItem, hashGet } from '~/server/utils/store'
-import { syncBus } from '~/server/utils/bus'
 import type { ShareItem } from './index.get'
 
 export default defineEventHandler(async (event) => {
@@ -13,7 +12,6 @@ export default defineEventHandler(async (event) => {
 
   if (clear) {
     await redisDel(key)
-    syncBus.emitSync(event, 'share', 'delete', user.id)
     return { success: true, cleared: true }
   }
 
@@ -30,7 +28,6 @@ export default defineEventHandler(async (event) => {
   }
 
   await deleteCollectionItem(key, id)
-  syncBus.emitSync(event, 'share', 'delete', user.id)
 
   return { success: true, deletedId: id }
 })

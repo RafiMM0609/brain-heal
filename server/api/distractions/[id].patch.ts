@@ -1,7 +1,6 @@
 import { requireSession, getUserRedisKey } from '~/server/utils/auth'
 import { REDIS_KEYS } from '~/server/utils/redis'
 import { patchCollectionItem } from '~/server/utils/store'
-import { syncBus } from '~/server/utils/bus'
 import type { DistractionItem } from '~/types/focus'
 
 const MAX_CONTENT_LENGTH = 2000
@@ -37,8 +36,6 @@ export default defineEventHandler(async (event) => {
   if (!updatedItem) {
     throw createError({ statusCode: 404, statusMessage: 'Distraction not found.' })
   }
-
-  syncBus.emitSync(event, 'distractions', 'update', user.id)
 
   return { distraction: updatedItem }
 })

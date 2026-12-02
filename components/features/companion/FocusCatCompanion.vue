@@ -303,7 +303,7 @@ onUnmounted(() => {
         <Transition name="fade">
           <div
             v-if="isHovered"
-            class="absolute -top-20 z-40 flex items-center gap-1 px-2 py-1 bg-surface-bright/95 backdrop-blur-xl border border-surface-variant/90 rounded-full shadow-2xl text-on-surface text-xs pointer-events-auto animate-in fade-in slide-in-from-bottom-2 duration-150"
+            class="absolute -top-20 z-40 flex items-center gap-1 px-2 py-1 bg-surface-bright border border-surface-variant rounded-full shadow-2xl text-on-surface text-xs pointer-events-auto animate-in fade-in slide-in-from-bottom-2 duration-150"
             @pointerdown.stop
           >
             <!-- Pet Button -->
@@ -403,7 +403,7 @@ onUnmounted(() => {
         <Transition name="fade">
           <div
             v-if="showPaletteMenu && isHovered"
-            class="absolute -top-28 z-50 flex items-center gap-1.5 p-1.5 bg-surface-bright/95 backdrop-blur-xl border border-surface-variant/90 rounded-2xl shadow-2xl pointer-events-auto"
+            class="absolute -top-28 z-50 flex items-center gap-1.5 p-1.5 bg-surface-bright border border-surface-variant rounded-2xl shadow-2xl pointer-events-auto"
             @pointerdown.stop
           >
             <button
@@ -422,7 +422,7 @@ onUnmounted(() => {
         <Transition name="fade">
           <div
             v-if="showWardrobe && isHovered"
-            class="absolute -top-48 z-50 w-64 p-3 bg-surface-bright/95 backdrop-blur-xl border border-surface-variant/90 rounded-2xl shadow-2xl pointer-events-auto flex flex-col gap-2 text-on-surface animate-in fade-in zoom-in-95 duration-150"
+            class="absolute -top-48 z-50 w-64 p-3 bg-surface-bright border border-surface-variant rounded-2xl shadow-2xl pointer-events-auto flex flex-col gap-2 text-on-surface animate-in fade-in zoom-in-95 duration-150"
             @pointerdown.stop
           >
             <!-- Header with Friendship Level & Fish Fed -->

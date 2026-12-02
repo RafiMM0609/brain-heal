@@ -1,7 +1,6 @@
 import { requireSession, getUserRedisKey } from '~/server/utils/auth'
 import { REDIS_KEYS } from '~/server/utils/redis'
 import { listCollection, putCollectionItem, hashLen } from '~/server/utils/store'
-import { syncBus } from '~/server/utils/bus'
 import type { TaskItem, QuadrantType } from '~/types/task'
 
 const MAX_TITLE_LENGTH = 500
@@ -39,9 +38,6 @@ export default defineEventHandler(async (event) => {
 
   // Audit M5: a single HSET, so concurrent creates both land.
   await putCollectionItem(key, newTask)
-
-  const clientId = getHeader(event, 'x-client-id') || undefined
-  syncBus.emitSync(event, 'tasks', 'create', user.id, clientId)
 
   const tasks = await listCollection<TaskItem>(key)
   return { task: newTask, tasks }

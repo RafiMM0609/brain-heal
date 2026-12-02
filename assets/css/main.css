@@ -285,11 +285,6 @@
 .timer-circle {
   stroke-dasharray: 880;
   transition: stroke-dashoffset 0.8s cubic-bezier(0.4, 0, 0.2, 1);
-  filter: drop-shadow(0 4px 12px rgb(var(--color-secondary) / 0.25));
-}
-
-.timer-circle-work {
-  filter: drop-shadow(0 4px 14px rgb(var(--color-primary) / 0.3));
 }
 
 .timer-glow {

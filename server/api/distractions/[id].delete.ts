@@ -1,7 +1,6 @@
 import { requireSession, getUserRedisKey } from '~/server/utils/auth'
 import { REDIS_KEYS } from '~/server/utils/redis'
 import { deleteCollectionItem, hashGet } from '~/server/utils/store'
-import { syncBus } from '~/server/utils/bus'
 import type { DistractionItem } from '~/types/focus'
 
 export default defineEventHandler(async (event) => {
@@ -18,7 +17,6 @@ export default defineEventHandler(async (event) => {
   }
 
   await deleteCollectionItem(key, id)
-  syncBus.emitSync(event, 'distractions', 'delete', user.id)
 
   return { success: true, id }
 })

@@ -1,7 +1,6 @@
 import { requireSession, getUserRedisKey } from '~/server/utils/auth'
 import { REDIS_KEYS } from '~/server/utils/redis'
 import { putCollectionItem, trimCollection } from '~/server/utils/store'
-import { syncBus } from '~/server/utils/bus'
 import type { ShareItem } from './index.get'
 
 const MAX_ITEMS = 50
@@ -58,8 +57,6 @@ export default defineEventHandler(async (event) => {
   // so a concurrent insert is never dropped.
   await putCollectionItem(key, newItem)
   await trimCollection(key, MAX_ITEMS)
-
-  syncBus.emitSync(event, 'share', 'create', user.id)
 
   return { success: true, item: newItem }
 })

@@ -1,8 +1,7 @@
-import { getHeader, getRequestURL } from 'h3'
+import { getRequestURL } from 'h3'
 import type webPush from 'web-push'
 import { requireSession, getUserRedisKey } from '~/server/utils/auth'
 import { REDIS_KEYS, redisSet } from '~/server/utils/redis'
-import { syncBus } from '~/server/utils/bus'
 import { schedulePushTimer, cancelPushTimer, storePushSubscription } from '~/server/utils/pushScheduler'
 import type { FocusSession, FocusMode } from '~/types/focus'
 
@@ -76,9 +75,6 @@ export default defineEventHandler(async (event) => {
   } else {
     await cancelPushTimer(session.id)
   }
-
-  const clientId = getHeader(event, 'x-client-id') || undefined
-  syncBus.emitSync(event, 'focus', 'update', user.id, clientId)
 
   return { session }
 })

@@ -181,7 +181,7 @@ function selectQuadrant(quadrant: QuadrantType) {
       <div
         v-if="show && task && isMobile"
         @click="emit('close')"
-        class="fixed inset-0 z-[9998] bg-black/60 backdrop-blur-xs"
+        class="fixed inset-0 z-[9998] bg-black/55"
         aria-hidden="true"
       />
     </Transition>
@@ -201,8 +201,8 @@ function selectQuadrant(quadrant: QuadrantType) {
         :style="!isMobile ? { top: `${adjustedY}px`, left: `${adjustedX}px` } : {}"
         :class="[
           isMobile
-            ? 'fixed bottom-0 left-0 right-0 z-[9999] w-full bg-surface-bright/95 backdrop-blur-2xl rounded-t-3xl border-t border-surface-variant p-4 pb-safe shadow-2xl overflow-hidden text-on-surface select-none outline-none'
-            : 'fixed z-[9999] w-64 bg-surface-bright/95 backdrop-blur-md border border-surface-variant shadow-2xl rounded-2xl p-2 text-on-surface select-none outline-none overflow-hidden'
+            ? 'fixed bottom-0 left-0 right-0 z-[9999] w-full bg-surface-bright rounded-t-3xl border-t border-surface-variant p-4 pb-safe shadow-2xl overflow-hidden text-on-surface select-none outline-none'
+            : 'fixed z-[9999] w-64 bg-surface-bright border border-surface-variant shadow-2xl rounded-2xl p-2 text-on-surface select-none outline-none overflow-hidden'
         ]"
         @contextmenu.prevent
       >

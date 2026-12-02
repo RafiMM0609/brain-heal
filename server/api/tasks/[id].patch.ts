@@ -1,7 +1,6 @@
 import { requireSession, getUserRedisKey } from '~/server/utils/auth'
 import { REDIS_KEYS } from '~/server/utils/redis'
 import { patchCollectionItem } from '~/server/utils/store'
-import { syncBus } from '~/server/utils/bus'
 import type { TaskItem, QuadrantType } from '~/types/task'
 
 const MAX_TITLE_LENGTH = 500
@@ -44,8 +43,6 @@ export default defineEventHandler(async (event) => {
   if (!updatedTask) {
     throw createError({ statusCode: 404, statusMessage: 'Task not found.' })
   }
-
-  syncBus.emitSync(event, 'tasks', 'update', user.id)
 
   return { task: updatedTask }
 })

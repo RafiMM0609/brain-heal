@@ -98,18 +98,6 @@ const palette = computed(() => {
       xmlns="http://www.w3.org/2000/svg"
       class="overflow-visible"
     >
-      <!-- Definitions & Filters -->
-      <defs>
-        <!-- Soft Drop Shadow for Desk & Cat -->
-        <filter id="cat-shadow" x="-10%" y="-10%" width="130%" height="130%">
-          <feDropShadow dx="0" dy="4" stdDeviation="5" flood-opacity="0.12" flood-color="#000000" />
-        </filter>
-        <filter id="focus-glow" x="-20%" y="-20%" width="140%" height="140%">
-          <feGaussianBlur stdDeviation="3" result="blur" />
-          <feComposite in="SourceGraphic" in2="blur" operator="over" />
-        </filter>
-      </defs>
-
       <!-- Focus Mode Aura Glow -->
       <ellipse
         v-if="mood === 'focus'"
@@ -128,7 +116,7 @@ const palette = computed(() => {
         <path
           d="M 180 145 C 215 145 228 115 210 95 C 200 85 188 95 195 108 C 200 118 190 135 170 140 Z"
           :fill="palette.body"
-          filter="url(#cat-shadow)"
+         
         />
         <!-- Tail Tip / Stripe -->
         <path
@@ -145,7 +133,7 @@ const palette = computed(() => {
         rx="62"
         ry="42"
         :fill="palette.body"
-        filter="url(#cat-shadow)"
+       
         class="cat-breathing"
       />
 
@@ -176,7 +164,7 @@ const palette = computed(() => {
       <circle cx="120" cy="129" r="1.5" fill="#B78103" />
 
       <!-- ================= ACCESSORY: COZY SCARF ================= -->
-      <g v-if="accessory === 'scarf'" class="accessory-scarf" filter="url(#cat-shadow)">
+      <g v-if="accessory === 'scarf'" class="accessory-scarf">
         <path
           d="M 82 120 C 102 132 138 132 158 120 C 160 129 140 137 120 137 C 100 137 80 129 82 120 Z"
           fill="#E11D48"
@@ -224,7 +212,7 @@ const palette = computed(() => {
           cy="86"
           r="48"
           :fill="palette.body"
-          filter="url(#cat-shadow)"
+         
         />
 
         <!-- Forehead Tabby Stripes -->
@@ -334,7 +322,7 @@ const palette = computed(() => {
 
         <!-- ================= WEARABLE HEAD ACCESSORIES ================= -->
         <!-- 1. Study Glasses (Wearable or auto during focus) -->
-        <g v-if="accessory === 'glasses' || mood === 'focus'" class="focus-glasses" filter="url(#focus-glow)">
+        <g v-if="accessory === 'glasses' || mood === 'focus'" class="focus-glasses">
           <!-- Left Rim -->
           <circle cx="104" cy="83" r="12" stroke="#1A3A5F" stroke-width="2.2" fill="none" opacity="0.9" />
           <!-- Right Rim -->
@@ -350,7 +338,7 @@ const palette = computed(() => {
         </g>
 
         <!-- 2. Chef Hat -->
-        <g v-if="accessory === 'chef-hat'" class="accessory-chef-hat" filter="url(#cat-shadow)">
+        <g v-if="accessory === 'chef-hat'" class="accessory-chef-hat">
           <ellipse cx="108" cy="24" rx="10" ry="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4" />
           <ellipse cx="132" cy="24" rx="10" ry="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4" />
           <ellipse cx="120" cy="18" rx="13" ry="15" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4" />
@@ -359,7 +347,7 @@ const palette = computed(() => {
         </g>
 
         <!-- 3. Royal Crown -->
-        <g v-if="accessory === 'crown'" class="accessory-crown" filter="url(#cat-shadow)">
+        <g v-if="accessory === 'crown'" class="accessory-crown">
           <path
             d="M 104 36 L 105 22 L 112 28 L 120 15 L 128 28 L 135 22 L 136 36 Z"
             fill="#FBBF24"
@@ -377,7 +365,7 @@ const palette = computed(() => {
         </g>
 
         <!-- 4. Cozy Sleep Cap -->
-        <g v-if="accessory === 'sleep-cap'" class="accessory-sleep-cap" filter="url(#cat-shadow)">
+        <g v-if="accessory === 'sleep-cap'" class="accessory-sleep-cap">
           <path
             d="M 102 36 C 110 12 138 12 152 24 C 164 34 167 48 162 52 C 158 55 152 46 148 38 C 140 24 124 22 108 36 Z"
             fill="#4338CA"
@@ -400,7 +388,7 @@ const palette = computed(() => {
           height="18"
           rx="6"
           :fill="palette.desk"
-          filter="url(#cat-shadow)"
+         
         />
         <!-- Desk Edge Highlight -->
         <rect x="44" y="152" width="152" height="3" rx="1.5" fill="#FFFFFF" opacity="0.5" />
@@ -468,7 +456,7 @@ const palette = computed(() => {
       </g>
 
       <!-- ================= DELICIOUS FISH SNACK (Eating Mode) ================= -->
-      <g v-if="mood === 'eating'" class="fish-snack-eating" filter="url(#cat-shadow)">
+      <g v-if="mood === 'eating'" class="fish-snack-eating">
         <ellipse cx="120" cy="147" rx="12" ry="6.5" fill="#FB923C" stroke="#EA580C" stroke-width="1.3" />
         <polygon points="132,147 141,141 139,147 141,153" fill="#FB923C" stroke="#EA580C" stroke-width="1.3" />
         <circle cx="112" cy="145" r="1.4" fill="#FFFFFF" />
@@ -480,8 +468,8 @@ const palette = computed(() => {
 
       <!-- Hind Paws (Visible when walking or held) -->
       <g v-if="mood === 'walking' || mood === 'held'" class="hind-paws">
-        <ellipse cx="98" cy="162" rx="9" ry="6" :fill="palette.belly" filter="url(#cat-shadow)" />
-        <ellipse cx="142" cy="162" rx="9" ry="6" :fill="palette.belly" filter="url(#cat-shadow)" />
+        <ellipse cx="98" cy="162" rx="9" ry="6" :fill="palette.belly" />
+        <ellipse cx="142" cy="162" rx="9" ry="6" :fill="palette.belly" />
       </g>
 
       <!-- ================= BONGO / WALKING / DANGLING PAWS ================= -->
@@ -497,7 +485,7 @@ const palette = computed(() => {
           'paw-eating-left': mood === 'eating'
         }"
       >
-        <ellipse cx="86" cy="148" rx="9" ry="7" :fill="palette.belly" filter="url(#cat-shadow)" />
+        <ellipse cx="86" cy="148" rx="9" ry="7" :fill="palette.belly" />
         <ellipse cx="86" cy="148" rx="5" ry="3.5" :fill="palette.earInner" opacity="0.7" />
       </g>
 
@@ -513,7 +501,7 @@ const palette = computed(() => {
           'paw-eating-right': mood === 'eating'
         }"
       >
-        <ellipse cx="154" cy="148" rx="9" ry="7" :fill="palette.belly" filter="url(#cat-shadow)" />
+        <ellipse cx="154" cy="148" rx="9" ry="7" :fill="palette.belly" />
         <ellipse cx="154" cy="148" rx="5" ry="3.5" :fill="palette.earInner" opacity="0.7" />
       </g>
 

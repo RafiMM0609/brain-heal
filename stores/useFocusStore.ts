@@ -382,8 +382,11 @@ export const useFocusStore = defineStore('focus', () => {
   }
 
   if (import.meta.client) {
-    fetchSession()
-    
+    const path = window.location.pathname
+    if (path !== '/login' && path !== '/register') {
+      fetchSession()
+    }
+
     // Handle tab visibility change (iOS Safari wake-up from background)
     window.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && isRunning.value) {
