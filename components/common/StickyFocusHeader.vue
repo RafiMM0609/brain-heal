@@ -23,7 +23,7 @@ function goToFocusPage() {
     v-if="route.path !== '/execute'"
     role="region"
     aria-label="Focus anchor"
-    class="bg-surface-bright/95 backdrop-blur-md border-b border-surface-variant px-3.5 py-1.5 pt-safe flex items-center justify-between shadow-xs md:hidden transition-all"
+    class="bg-surface-bright border-b border-surface-variant px-3.5 py-1.5 pt-safe flex items-center justify-between shadow-xs md:hidden"
   >
     <!-- Left Capsule: Active Task Info (Click to open Focus Page) -->
     <button
@@ -33,10 +33,11 @@ function goToFocusPage() {
       :title="'Open focus session'"
     >
       <div class="relative shrink-0 flex items-center justify-center w-7 h-7 rounded-full bg-primary/10 text-primary">
-        <Icon name="material-symbols:bolt" class="text-[18px]" :class="{ 'animate-bounce': focusStore.isRunning }" aria-hidden="true" />
+        <Icon name="material-symbols:bolt" class="text-[18px]" aria-hidden="true" />
         <span
           v-if="focusStore.isRunning"
-          class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-primary rounded-full animate-ping"
+          class="absolute -top-0.5 -right-0.5 w-2 h-2 bg-primary rounded-full"
+          aria-hidden="true"
         />
       </div>
 

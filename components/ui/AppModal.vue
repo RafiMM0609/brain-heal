@@ -331,7 +331,7 @@ watch(
       <Transition name="sheet">
         <div
           v-if="isOpen"
-          class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-primary/40 dark:bg-black/60 backdrop-blur-sm transition-[padding] duration-150 ease-out"
+          class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-primary/40 dark:bg-black/60 sm:backdrop-blur-sm transition-[padding] duration-150 ease-out"
           :style="{ paddingBottom: keyboardHeight > 0 ? `${keyboardHeight}px` : undefined }"
           @click.self="closeOnBackdrop && handleClose()"
         >

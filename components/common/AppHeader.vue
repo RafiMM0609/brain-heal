@@ -84,7 +84,7 @@ onUnmounted(() => {
 
 <template>
   <header
-    class="bg-surface/95 backdrop-blur-md shadow-xs w-full px-3 sm:px-5 py-2 border-b border-surface-variant transition-all"
+    class="bg-surface shadow-xs w-full px-3 sm:px-5 py-2 border-b border-surface-variant"
     :class="route.path === '/execute' ? 'pt-safe' : 'md:pt-safe'"
   >
     <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2 md:gap-4">
@@ -215,7 +215,7 @@ onUnmounted(() => {
           >
             <div
               v-if="isProfileMenuOpen"
-              class="absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-1.5rem)] bg-surface-bright/95 backdrop-blur-xl rounded-2xl border border-surface-variant shadow-2xl z-50 p-4 overflow-hidden"
+              class="absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-1.5rem)] bg-surface-bright rounded-2xl border border-surface-variant shadow-2xl z-50 p-4 overflow-hidden"
             >
               <!-- User Info Header -->
               <div class="flex items-center gap-3 pb-3 border-b border-surface-variant">

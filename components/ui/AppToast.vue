@@ -116,7 +116,9 @@ function onToastPointerDown(e: PointerEvent) {
 
   try {
     el.setPointerCapture(e.pointerId)
-  } catch {}
+  } catch {
+    // Pointer capture is optional.
+  }
 
   swipe.active = true
   swipe.pointerId = e.pointerId
@@ -148,7 +150,9 @@ function onToastPointerUp(e: PointerEvent) {
 
   try {
     toastRef.value?.releasePointerCapture(e.pointerId)
-  } catch {}
+  } catch {
+    // Already released.
+  }
 
   swipe.active = false
   swipe.pointerId = null
@@ -200,7 +204,7 @@ onUnmounted(() => {
           @pointermove="onToastPointerMove"
           @pointerup="onToastPointerUp"
           @pointercancel="onToastPointerUp"
-          class="fixed top-[max(1rem,calc(env(safe-area-inset-top,0px)+0.75rem))] left-1/2 -translate-x-1/2 z-[9999] w-[calc(100vw-2rem)] sm:w-auto max-w-[94vw] sm:max-w-lg px-4 sm:px-5 py-3.5 bg-slate-900/95 text-slate-100 rounded-2xl shadow-2xl border backdrop-blur-md flex items-center gap-3 gesture-surface touch-lock select-none"
+          class="fixed top-[max(1rem,calc(env(safe-area-inset-top,0px)+0.75rem))] left-1/2 -translate-x-1/2 z-[9999] w-[calc(100vw-2rem)] sm:w-auto max-w-[94vw] sm:max-w-lg px-4 sm:px-5 py-3.5 bg-slate-900 text-slate-100 rounded-2xl shadow-2xl border flex items-center gap-3 gesture-surface touch-lock select-none"
           :class="variant.border"
           :role="toast.type === 'error' ? 'alert' : 'status'"
           aria-live="polite"

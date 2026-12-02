@@ -50,7 +50,10 @@ let audioCtx: AudioContext | null = null
 let typingTimeout: ReturnType<typeof setTimeout> | null = null
 let pettedTimeout: ReturnType<typeof setTimeout> | null = null
 let eatingTimeout: ReturnType<typeof setTimeout> | null = null
-let messageCycleTimeout: ReturnType<typeof setTimeout> | null = null
+let messageCycleTimeout: ReturnType<typeof setInterval> | null = null
+let storageHydrated = false
+let globalListenersAttached = false
+let mountedConsumers = 0
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null
@@ -207,8 +210,9 @@ function calculateFriendshipLevel(fedCount: number): number {
 export function useCatCompanion() {
   const focusStore = useFocusStore()
 
-  // Load persisted settings on client
-  if (import.meta.client) {
+  // Load persisted settings once on client (not on every task completion / call)
+  if (import.meta.client && !storageHydrated) {
+    storageHydrated = true
     try {
       const savedSettings = localStorage.getItem('neuralflow_cat_companion_settings')
       if (savedSettings) {
@@ -466,6 +470,7 @@ export function useCatCompanion() {
 
   // Keyboard handler for reactive Bongo Typing & typing milestone treats
   function handleKeyDown(e: KeyboardEvent) {
+    if (!settings.value.enabled) return
     if (['Control', 'Shift', 'Alt', 'Meta', 'CapsLock', 'Tab'].includes(e.key)) return
 
     stats.value.keystrokes += 1
@@ -500,21 +505,6 @@ export function useCatCompanion() {
       }
     }, 650)
   }
-
-  // Watch mood transitions
-  watch(mood, (newMood, oldMood) => {
-    if (newMood !== oldMood) {
-      updateSpeechMessage()
-    }
-  })
-
-  // Watch focus completion
-  watch(() => focusStore.remainingSeconds, (rem) => {
-    if (rem === 0 && focusStore.elapsedSeconds > 0) {
-      updateSpeechMessage('Session finished! You did fantastic! 🎉')
-      playMeowSound()
-    }
-  })
 
   function toggleCompanion() {
     settings.value.enabled = !settings.value.enabled
@@ -557,32 +547,53 @@ export function useCatCompanion() {
     saveSettings()
   }
 
+  // Only attach watchers, keydown listener, and idle message cycle when mounted in a component,
+  // and guard against duplicate registrations across multiple callers / store invocations.
   if (getCurrentInstance()) {
-    let isMounted = false
     onMounted(() => {
-      if (isMounted) return
-      isMounted = true
+      mountedConsumers += 1
+      if (globalListenersAttached) return
+      globalListenersAttached = true
+
+      watch(mood, (newMood, oldMood) => {
+        if (newMood !== oldMood) {
+          updateSpeechMessage()
+        }
+      })
+
+      watch(() => focusStore.remainingSeconds, (rem) => {
+        if (rem === 0 && focusStore.elapsedSeconds > 0) {
+          updateSpeechMessage('Session finished! You did fantastic! 🎉')
+          playMeowSound()
+        }
+      })
+
       if (typeof window !== 'undefined') {
         window.addEventListener('keydown', handleKeyDown, { passive: true })
       }
       messageCycleTimeout = setInterval(() => {
-        if (!isTyping.value && !isPetted.value && !isEating.value) {
+        if (settings.value.enabled && document.visibilityState === 'visible' && !isTyping.value && !isPetted.value && !isEating.value) {
           updateSpeechMessage()
         }
       }, 45000)
     })
 
     onUnmounted(() => {
+      mountedConsumers = Math.max(0, mountedConsumers - 1)
+      if (mountedConsumers > 0) return
+      globalListenersAttached = false
+
       if (typeof window !== 'undefined') {
         window.removeEventListener('keydown', handleKeyDown)
       }
       if (typingTimeout) clearTimeout(typingTimeout)
       if (pettedTimeout) clearTimeout(pettedTimeout)
       if (eatingTimeout) clearTimeout(eatingTimeout)
-      if (messageCycleTimeout) clearInterval(messageCycleTimeout)
+      if (messageCycleTimeout) {
+        clearInterval(messageCycleTimeout)
+        messageCycleTimeout = null
+      }
     })
-  } else if (typeof window !== 'undefined') {
-    window.addEventListener('keydown', handleKeyDown, { passive: true })
   }
 
   return {

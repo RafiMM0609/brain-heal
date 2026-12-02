@@ -209,7 +209,14 @@ function toggleWalkOrSit() {
 function startRoamingSchedule() {
   if (roamInterval) clearInterval(roamInterval)
   roamInterval = setInterval(() => {
-    if (settings.value.isRoaming && !isWalking.value && !isTyping.value && mood.value === 'idle') {
+    if (
+      document.visibilityState === 'visible' &&
+      settings.value.enabled &&
+      settings.value.isRoaming &&
+      !isWalking.value &&
+      !isTyping.value &&
+      mood.value === 'idle'
+    ) {
       triggerWalk()
     }
   }, 14000) // Natural roam every ~14s when idle
@@ -268,11 +275,10 @@ onUnmounted(() => {
       <div
         v-if="settings.enabled && isMounted"
         ref="companionRef"
-        class="fixed z-[9999] select-none touch-none pointer-events-auto cursor-grab active:cursor-grabbing flex flex-col items-center"
+        class="fixed top-0 left-0 z-[9999] select-none touch-none pointer-events-auto cursor-grab active:cursor-grabbing flex flex-col items-center will-change-transform"
         :style="{
-          left: `${posX}px`,
-          top: `${posY}px`,
-          transition: isWalking && !isDragging ? 'left 3.5s cubic-bezier(0.25, 1, 0.5, 1)' : (isDragging ? 'none' : 'transform 0.15s ease-out')
+          transform: `translate3d(${posX}px, ${posY}px, 0)`,
+          transition: isWalking && !isDragging ? 'transform 3.5s cubic-bezier(0.25, 1, 0.5, 1)' : 'none'
         }"
         @mouseenter="isHovered = true"
         @mouseleave="isHovered = false; showPaletteMenu = false; showWardrobe = false"
@@ -282,7 +288,7 @@ onUnmounted(() => {
         <Transition name="bubble">
           <div
             v-if="showSpeechBubble || isHovered"
-            class="absolute -top-11 z-30 pointer-events-auto cursor-pointer max-w-[240px] px-3 py-1.5 bg-surface-bright/95 backdrop-blur-xl border border-surface-variant/90 rounded-2xl shadow-xl text-on-surface text-[11px] font-semibold flex items-center gap-1.5 whitespace-nowrap animate-in fade-in zoom-in-95 duration-150"
+            class="absolute -top-11 z-30 pointer-events-auto cursor-pointer max-w-[240px] px-3 py-1.5 bg-surface-bright border border-surface-variant rounded-2xl shadow-lg text-on-surface text-[11px] font-semibold flex items-center gap-1.5 whitespace-nowrap"
             @click.stop="updateSpeechMessage(); displaySpeechBubble(3500)"
             title="Click for a new thought!"
           >
@@ -496,7 +502,7 @@ onUnmounted(() => {
             :accessory="settings.accessory"
             :width="135"
             :height="112"
-            class="filter drop-shadow-md transition-all duration-300"
+            class="transition-transform duration-200"
             :style="{
               transform: walkingDirection === 'left' && mood === 'walking' ? 'scaleX(-1)' : 'scaleX(1)'
             }"
@@ -505,7 +511,7 @@ onUnmounted(() => {
 
         <!-- Subtle Under-Cat Shadow on Floor -->
         <div
-          class="w-20 h-2.5 rounded-full bg-black/10 blur-[3px] pointer-events-none -mt-1 transition-all"
+          class="w-20 h-2 rounded-full bg-black/10 pointer-events-none -mt-1 transition-transform"
           :class="{ 'scale-75 opacity-30': isHeld, 'scale-110 opacity-60': isWalking }"
         />
       </div>
