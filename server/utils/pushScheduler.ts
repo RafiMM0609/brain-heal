@@ -109,6 +109,11 @@ export async function getStoredPushSubscriptions(userId: string): Promise<webPus
   return Array.isArray(existing) ? existing : []
 }
 
+function getQStashBaseUrl(): string {
+  const configured = (process.env.QSTASH_URL || '').trim().replace(/\/$/, '')
+  return configured || 'https://qstash.upstash.io'
+}
+
 async function cancelQStashMessage(sessionId: string): Promise<boolean> {
   const token = process.env.QSTASH_TOKEN
   const key = qstashMsgKey(sessionId)
@@ -119,7 +124,7 @@ async function cancelQStashMessage(sessionId: string): Promise<boolean> {
   if (!token) return false
 
   try {
-    const res = await fetch(`https://qstash.upstash.io/v2/messages/${encodeURIComponent(messageId)}`, {
+    const res = await fetch(`${getQStashBaseUrl()}/v2/messages/${encodeURIComponent(messageId)}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` }
     })
@@ -188,7 +193,7 @@ async function scheduleViaQStash(
   const body: QStashDispatchBody = { userId, sessionId, targetEndTimestamp, payload }
 
   try {
-    const res = await fetch(`https://qstash.upstash.io/v2/publish/${dispatchUrl}`, {
+    const res = await fetch(`${getQStashBaseUrl()}/v2/publish/${dispatchUrl}`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
