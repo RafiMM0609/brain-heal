@@ -4,6 +4,7 @@ import { useFocusStore } from '~/stores/useFocusStore'
 import { useTaskStore } from '~/stores/useTaskStore'
 import { useCatCompanion } from '~/composables/useCatCompanion'
 import { useDeviceIntegrations } from '~/composables/useDeviceIntegrations'
+import { useAmbientAudio } from '~/composables/useAmbientAudio'
 import AppToast from '~/components/ui/AppToast.vue'
 import AppTaskDetailModal from '~/components/ui/AppTaskDetailModal.vue'
 import MobilePrioritySwipeModal from '~/components/features/prep/MobilePrioritySwipeModal.vue'
@@ -17,20 +18,78 @@ const focusStore = useFocusStore()
 const taskStore = useTaskStore()
 const { settings: companionSettings } = useCatCompanion()
 const { acquireWakeLock, releaseWakeLock, syncAppBadge } = useDeviceIntegrations()
+const {
+  selectedPreset: ambientPreset,
+  play: playAmbient,
+  pause: pauseAmbient,
+  configureMediaSession
+} = useAmbientAudio()
 useRealtimeSync()
 
 const isAuthRoute = computed(() => route.path === '/login' || route.path === '/register')
 
 if (import.meta.client) {
-  // Keep screen awake during active focus/break timer (iOS 16.4+ & Chromium)
+  // Keep screen awake & sync ambient audio during active focus/break timer
   watch(
     () => focusStore.isRunning,
     (running) => {
       if (running) {
         acquireWakeLock().catch(() => {})
+        if (ambientPreset.value !== 'off') {
+          playAmbient().catch(() => {})
+        }
       } else {
         releaseWakeLock().catch(() => {})
+        pauseAmbient()
       }
+    },
+    { immediate: true }
+  )
+
+  // Keep iOS/Android Lock Screen Media Session metadata & controls in sync with Focus Timer
+  watch(
+    [
+      () => focusStore.activeTaskTitle,
+      () => focusStore.mode,
+      () => focusStore.durationSeconds,
+      () => focusStore.elapsedSeconds,
+      () => ambientPreset.value
+    ],
+    ([title, mode, durationSeconds, elapsedSeconds]) => {
+      const modeLabel = mode === 'work'
+        ? 'Deep work'
+        : mode === 'quickWork'
+          ? 'Quick work'
+          : mode === 'shortBreak'
+            ? 'Short break'
+            : 'Long break'
+
+      configureMediaSession(
+        {
+          title: title || 'Focus Session',
+          artist: modeLabel,
+          album: 'NeuralFlow',
+          durationSeconds,
+          elapsedSeconds
+        },
+        {
+          onPlay: () => {
+            if (!focusStore.isRunning) {
+              focusStore.startTimer()
+            }
+          },
+          onPause: () => {
+            if (focusStore.isRunning) {
+              focusStore.pauseTimer()
+            }
+          },
+          onStop: () => {
+            if (focusStore.isRunning) {
+              focusStore.stopTimer()
+            }
+          }
+        }
+      )
     },
     { immediate: true }
   )

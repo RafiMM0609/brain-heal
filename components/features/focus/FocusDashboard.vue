@@ -1,9 +1,20 @@
 <script setup lang="ts">
 import { useFocusStore } from '~/stores/useFocusStore'
 import { useDocumentPiP } from '~/composables/useDocumentPiP'
+import { useAmbientAudio, type AmbientPreset } from '~/composables/useAmbientAudio'
 
 const focusStore = useFocusStore()
 const { pipWindow, isSupported, togglePiP } = useDocumentPiP()
+const {
+  presets: ambientPresets,
+  selectedPreset: ambientPreset,
+  isPlaying: isAmbientPlaying,
+  volume: ambientVolume,
+  play: playAmbient,
+  pause: pauseAmbient,
+  setPreset: setAmbientPreset,
+  setVolume: setAmbientVolume
+} = useAmbientAudio()
 
 // Calculate SVG stroke offset for circle progress bar
 const strokeDashoffset = computed(() => {
@@ -39,6 +50,29 @@ const modeOptions = [
 
 function selectMode(mode: typeof modeOptions[number]['key'], minutes: number) {
   focusStore.setMode(mode, minutes)
+}
+
+function handleToggleTimer() {
+  if (focusStore.isRunning) {
+    pauseAmbient()
+    focusStore.pauseTimer()
+  } else {
+    // Trigger ambient playback synchronously inside the user tap gesture for Safari iOS
+    if (ambientPreset.value !== 'off') {
+      playAmbient().catch(() => {})
+    }
+    focusStore.startTimer()
+  }
+}
+
+function handleSelectAmbient(preset: AmbientPreset) {
+  setAmbientPreset(preset, true).catch(() => {})
+}
+
+function handleVolumeInput(event: Event) {
+  const target = event.target as HTMLInputElement | null
+  if (!target) return
+  setAmbientVolume(Number.parseFloat(target.value))
 }
 </script>
 
@@ -142,7 +176,7 @@ function selectMode(mode: typeof modeOptions[number]['key'], minutes: number) {
         <!-- Play / Pause Main Button -->
         <div class="relative">
           <button
-            @click="focusStore.isRunning ? focusStore.pauseTimer() : focusStore.startTimer()"
+            @click="handleToggleTimer"
             class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-xl hover:shadow-2xl hover:opacity-95 transition-all active:scale-95 relative z-10 border-2 border-surface-bright group"
             :title="focusStore.isRunning ? 'Pause session' : 'Start session'"
             :aria-label="focusStore.isRunning ? 'Pause session' : 'Start session'"
@@ -172,6 +206,59 @@ function selectMode(mode: typeof modeOptions[number]['key'], minutes: number) {
         >
           <Icon name="material-symbols:picture-in-picture-alt" class="text-[24px] sm:text-[28px] transition-transform group-hover:scale-110" aria-hidden="true" />
         </button>
+      </div>
+
+      <!-- Ambient Focus Sound Bar (Procedural WAV loop + iOS Lock Screen Media Session) -->
+      <div
+        class="w-full max-w-sm sm:max-w-md mt-1 px-3 py-2 rounded-2xl bg-surface-container-low border border-surface-variant flex flex-col gap-2"
+        role="region"
+        aria-label="Ambient focus sound"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-on-surface-variant shrink-0">
+            <Icon
+              name="material-symbols:headphones"
+              class="text-[16px]"
+              :class="isAmbientPlaying ? 'text-primary' : 'text-outline'"
+              aria-hidden="true"
+            />
+            <span>Ambient</span>
+          </span>
+
+          <div class="flex items-center gap-1" role="group" aria-label="Ambient sound preset">
+            <button
+              v-for="preset in ambientPresets"
+              :key="preset.id"
+              type="button"
+              @click="handleSelectAmbient(preset.id)"
+              :aria-pressed="ambientPreset === preset.id"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors"
+              :class="ambientPreset === preset.id
+                ? 'bg-primary text-on-primary shadow-2xs'
+                : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high'"
+            >
+              <Icon :name="preset.icon" class="text-[14px]" aria-hidden="true" />
+              <span>{{ preset.label }}</span>
+            </button>
+          </div>
+        </div>
+
+        <div v-if="ambientPreset !== 'off'" class="flex items-center gap-2 pt-1 border-t border-surface-variant/70">
+          <Icon name="material-symbols:volume-down" class="text-[15px] text-outline shrink-0" aria-hidden="true" />
+          <input
+            type="range"
+            min="0.05"
+            max="1"
+            step="0.05"
+            :value="ambientVolume"
+            @input="handleVolumeInput"
+            aria-label="Ambient sound volume"
+            class="w-full h-1.5 accent-primary cursor-pointer"
+          />
+          <span class="text-[11px] font-mono text-on-surface-variant w-8 text-right shrink-0">
+            {{ Math.round(ambientVolume * 100) }}%
+          </span>
+        </div>
       </div>
     </div>
 
