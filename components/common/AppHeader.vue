@@ -8,12 +8,18 @@ const authStore = useAuthStore()
 const router = useRouter()
 const route = useRoute()
 const { pipWindow, isSupported, togglePiP } = useDocumentPiP()
-const { requestNotificationPermission, isPermissionGranted } = useAudioNotification()
+const {
+  requestNotificationPermission,
+  setupWebPush,
+  sendTestPush,
+  isPermissionGranted
+} = useAudioNotification()
 const { isConnected: isRedisConnected, latency: redisLatency } = useUpstashStatus()
 const { settings: companionSettings } = useCatCompanion()
 const { isDark, toggle: toggleColorMode } = useColorMode()
 
 const isProfileMenuOpen = ref(false)
+const isTestingPush = ref(false)
 const profileMenuRef = ref<HTMLElement | null>(null)
 
 interface NavItem {
@@ -54,8 +60,21 @@ function handleClickOutside(event: MouseEvent) {
   }
 }
 
+async function handleTestPush() {
+  if (isTestingPush.value) return
+  isTestingPush.value = true
+  try {
+    await sendTestPush()
+  } finally {
+    isTestingPush.value = false
+  }
+}
+
 onMounted(() => {
   window.addEventListener('click', handleClickOutside)
+  if (isPermissionGranted.value) {
+    setupWebPush().catch(() => {})
+  }
 })
 
 onUnmounted(() => {
@@ -229,6 +248,23 @@ onUnmounted(() => {
 
               <!-- Menu Options -->
               <div class="pt-1 space-y-1">
+                <button
+                  type="button"
+                  @click="handleTestPush"
+                  :disabled="isTestingPush"
+                  class="flex items-center justify-between gap-3 w-full px-3 py-2 rounded-xl text-sm font-medium text-on-surface hover:bg-surface-container-low transition-colors disabled:opacity-60"
+                >
+                  <span class="flex items-center gap-3">
+                    <Icon name="material-symbols:notifications-active" class="text-[20px] text-primary" aria-hidden="true" />
+                    <span>{{ isTestingPush ? 'Mengirim Test...' : 'Test Push Notification' }}</span>
+                  </span>
+                  <span
+                    class="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                    :class="isPermissionGranted ? 'bg-status-online-surface text-status-online' : 'bg-surface-container-high text-on-surface-variant'"
+                  >
+                    {{ isPermissionGranted ? 'On' : 'Off' }}
+                  </span>
+                </button>
                 <button
                   @click="handleLogout"
                   class="flex items-center gap-3 w-full px-3 py-2 rounded-xl text-sm font-medium text-error hover:bg-error-container/20 transition-colors"

@@ -266,19 +266,25 @@ export const useFocusStore = defineStore('focus', () => {
   async function startTimer() {
     if (isRunning.value) return
 
-    // Start counting first, then ask for notification permission. Awaiting the
-    // permission prompt here meant the countdown stayed frozen at 25:00 until
-    // the user answered the dialog (or forever, if it was dismissed).
     lastLocalActionTimestamp.value = Date.now()
     // Set target end time based on remaining duration
     const remainingSecs = durationSeconds.value - elapsedSeconds.value
     targetEndTimestamp.value = Date.now() + remainingSecs * 1000
 
+    // Start local countdown immediately, and kick off permission/subscription
+    // synchronously in the user gesture call stack BEFORE any `await` (required by iOS Safari).
+    const hadSubBefore = Boolean(getPushSubscriptionJSON())
     startTimerLocalOnly()
-    await syncSession()
+    const permissionPromise = requestNotificationPermission().catch(() => {})
 
-    // Fire-and-forget: never blocks the countdown.
-    requestNotificationPermission().catch(() => {})
+    await syncSession()
+    await permissionPromise
+
+    // If permission/subscription just became available, sync again so the server
+    // schedules the delayed push timer against the newly registered endpoint.
+    if (!hadSubBefore && getPushSubscriptionJSON()) {
+      await syncSession()
+    }
   }
 
   function pauseTimer() {
@@ -316,7 +322,9 @@ export const useFocusStore = defineStore('focus', () => {
       try {
         const { addFishTreats } = useCatCompanion()
         addFishTreats(mode.value === 'work' ? 2 : 1, mode.value === 'work' ? 'Deep Work Selesai' : 'Quick Work Selesai')
-      } catch {}
+      } catch {
+        // Companion store may be unavailable in isolated test environments.
+      }
     }
 
     const notificationTitle = isWorkSession

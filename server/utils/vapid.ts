@@ -7,21 +7,23 @@ interface VapidKeys {
 
 let cachedVapidKeys: VapidKeys | null = null
 
+export function isVapidConfigured(): boolean {
+  return Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY)
+}
+
 /**
  * Resolves VAPID keys from configuration.
  *
- * Audit fix: the previous implementation embedded a hardcoded fallback key pair
- * in source and silently generated a new pair per process when config was
- * absent -- which makes push subscriptions non-deterministic across restarts
- * and ships a known private key. Now keys come from config only; when they are
- * missing we generate an ephemeral pair for local development and warn loudly.
+ * Keys come from env in production; when absent locally, an ephemeral pair is
+ * generated for dev only. APNs on iOS requires a real https:// or mailto:
+ * subject (dummy example.com addresses are rejected by Apple Push).
  */
 export function getVapidKeys(): VapidKeys {
   if (cachedVapidKeys) return cachedVapidKeys
 
   const envPublic = process.env.VAPID_PUBLIC_KEY || ''
   const envPrivate = process.env.VAPID_PRIVATE_KEY || ''
-  const subject = process.env.VAPID_SUBJECT || 'mailto:admin@example.com'
+  const subject = process.env.VAPID_SUBJECT || process.env.APP_URL || 'https://heal.zeroman.my.id'
 
   if (envPublic && envPrivate) {
     cachedVapidKeys = { publicKey: envPublic, privateKey: envPrivate }

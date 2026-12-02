@@ -64,11 +64,12 @@ export function useAudioNotification() {
         osc.stop(now + index * 0.1 + 1.3)
       })
 
-      // Trigger navigator vibration for haptic feedback
       if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
         try {
           navigator.vibrate([200, 100, 200, 100, 300])
-        } catch {}
+        } catch {
+          // Vibration API is unsupported on iOS Safari.
+        }
       }
     } catch (e) {
       console.warn('[AudioNotification] Audio synthesis failed:', e)
@@ -94,14 +95,11 @@ export function useAudioNotification() {
     }
 
     try {
-      // Register Service Worker
       const registration = await navigator.serviceWorker.register('/sw.js')
       await navigator.serviceWorker.ready
 
-      // Check existing subscription
       let sub = await registration.pushManager.getSubscription()
       if (!sub) {
-        // Fetch VAPID Public Key from Nitro Server
         const { publicKey } = await $fetch<{ publicKey: string }>('/api/push/vapid-key')
         if (publicKey) {
           const applicationServerKey = urlBase64ToUint8Array(publicKey)
@@ -114,11 +112,14 @@ export function useAudioNotification() {
 
       if (sub) {
         currentPushSubscription = sub
-        // Send subscription to server
-        await $fetch('/api/push/subscribe', {
-          method: 'POST',
-          body: sub.toJSON()
-        }).catch(() => {})
+        try {
+          await $fetch('/api/push/subscribe', {
+            method: 'POST',
+            body: sub.toJSON()
+          })
+        } catch (err) {
+          console.warn('[WebPush] Failed to persist subscription on server:', err)
+        }
       }
 
       return sub
@@ -128,15 +129,18 @@ export function useAudioNotification() {
     }
   }
 
-  // Request browser Web Notification permission & set up Web Push with mobile user feedback
+  // Request browser Web Notification permission & set up Web Push with mobile user feedback.
+  // Note: On iOS Safari PWA, Notification.requestPermission() MUST be called directly in a
+  // synchronous user-gesture call stack before any awaited network calls.
   async function requestNotificationPermission() {
     const { showToast } = useToast()
     if (typeof window === 'undefined') return
 
     if (!('Notification' in window)) {
-      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
       if (isIOS) {
-        showToast('To enable notifications on iPhone, tap Share then "Add to Home Screen" 📲', 'info', 6500)
+        showToast('Di iPhone: buka lewat Safari, tap Share lalu "Add to Home Screen", lalu buka app dari Home Screen 📲', 'info', 7000)
       } else {
         showToast('Notifications are not supported by this browser.', 'warning')
       }
@@ -171,11 +175,63 @@ export function useAudioNotification() {
     }
   }
 
+  async function sendTestPush(): Promise<boolean> {
+    const { showToast } = useToast()
+    if (typeof window === 'undefined') return false
+
+    if (!('Notification' in window)) {
+      await requestNotificationPermission()
+      return false
+    }
+
+    if (Notification.permission !== 'granted') {
+      const perm = await Notification.requestPermission()
+      isPermissionGranted.value = perm === 'granted'
+      if (perm !== 'granted') {
+        showToast('Izin notifikasi belum diaktifkan.', 'warning')
+        return false
+      }
+    }
+
+    const sub = await setupWebPush()
+    try {
+      const res = await $fetch<{
+        sentCount: number
+        totalSubscriptions: number
+        vapidConfigured: boolean
+        qstashConfigured: boolean
+      }>('/api/push/test', {
+        method: 'POST',
+        body: { subscription: sub ? sub.toJSON() : null }
+      })
+
+      if (res.sentCount > 0) {
+        if (!res.qstashConfigured) {
+          showToast('Test push terkirim! Catatan: set QSTASH_TOKEN di Vercel supaya timer background tetap ngirim notif.', 'warning', 7000)
+        } else {
+          showToast('Test push terkirim! Cek notifikasi di HP kamu 🔔', 'success', 5000)
+        }
+        return true
+      }
+
+      if (!res.vapidConfigured) {
+        showToast('VAPID_PUBLIC_KEY & VAPID_PRIVATE_KEY belum diset di Vercel env.', 'error', 6500)
+      } else if (res.totalSubscriptions === 0) {
+        showToast('Subscription push tidak ditemukan. Pastikan app dibuka dari Home Screen (iOS PWA).', 'warning', 6500)
+      } else {
+        showToast('Push ditolak oleh browser push service. Coba hapus & install ulang PWA atau cek VAPID_SUBJECT.', 'error', 6500)
+      }
+      return false
+    } catch {
+      showToast('Gagal mengirim test push. Pastikan sudah login atau coba lagi.', 'error')
+      return false
+    }
+  }
+
   // Send desktop/PWA notification locally with Service Worker mobile support & fallback
   async function sendNotification(title: string, body: string, options?: { url?: string }) {
     if (typeof window === 'undefined') return
 
-    // In-app toast notification for immediate foreground visual feedback
     const { showToast } = useToast()
     showToast(`${title} — ${body}`, 'info', 6000)
 
@@ -185,13 +241,13 @@ export function useAudioNotification() {
 
     const notificationOptions = {
       body,
-      icon: '/favicon.svg',
-      badge: '/favicon.svg',
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
+      tag: 'neuralflow-timer',
       data: { url: options?.url || '/execute' },
       silent: false
     }
 
-    // 1. Mobile ServiceWorker showNotification (works on Mobile Android Chrome and iOS PWA without throwing Illegal Constructor)
     if ('serviceWorker' in navigator) {
       try {
         let registration = await navigator.serviceWorker.getRegistration()
@@ -207,7 +263,6 @@ export function useAudioNotification() {
       }
     }
 
-    // 2. Desktop fallback to window.Notification constructor
     try {
       new Notification(title, notificationOptions)
     } catch (e) {
@@ -226,6 +281,7 @@ export function useAudioNotification() {
     requestNotificationPermission,
     sendNotification,
     setupWebPush,
+    sendTestPush,
     getPushSubscriptionJSON
   }
 }

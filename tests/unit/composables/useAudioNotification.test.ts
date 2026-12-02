@@ -67,7 +67,7 @@ describe('composables/useAudioNotification', () => {
 
     expect(mockShowNotification).toHaveBeenCalledWith('Session Done', expect.objectContaining({
       body: 'Great work on task',
-      icon: '/favicon.svg'
+      icon: '/icon-192.png'
     }))
   })
 

@@ -1,6 +1,6 @@
 // NeuralFlow Service Worker - Web Push Notifications & Background Handler
 
-self.addEventListener('install', (event) => {
+self.addEventListener('install', () => {
   self.skipWaiting()
 })
 
@@ -8,36 +8,39 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim())
 })
 
-// Listen for Web Push events from Nuxt Nitro backend
+// Listen for Web Push events from backend / QStash
 self.addEventListener('push', (event) => {
   let data = {
     title: 'NeuralFlow Focus Session Completed! 🎯',
     body: 'Great job! Time for a recharge break.',
-    icon: '/favicon.svg',
-    badge: '/favicon.svg',
-    url: '/recovery'
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    url: '/recovery',
+    tag: 'neuralflow-timer'
   }
 
   if (event.data) {
     try {
       const parsed = event.data.json()
       data = { ...data, ...parsed }
-    } catch (e) {
-      data.body = event.data.text() || data.body
+    } catch {
+      const text = event.data.text()
+      if (text) data.body = text
     }
   }
 
+  const iconUrl = !data.icon || data.icon === '/favicon.svg' ? '/icon-192.png' : data.icon
+  const badgeUrl = !data.badge || data.badge === '/favicon.svg' ? '/icon-192.png' : data.badge
+
   const notificationOptions = {
     body: data.body,
-    icon: data.icon || '/favicon.svg',
-    badge: data.badge || '/favicon.svg',
-    vibrate: [200, 100, 200, 100, 300],
+    icon: iconUrl,
+    badge: badgeUrl,
+    tag: data.tag || 'neuralflow-timer',
+    renotify: true,
     data: {
       url: data.url || '/recovery'
-    },
-    actions: [
-      { action: 'open', title: 'Open App ⚡' }
-    ]
+    }
   }
 
   event.waitUntil(
@@ -53,7 +56,6 @@ self.addEventListener('notificationclick', (event) => {
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-      // Focus open window if available
       for (const client of clientList) {
         if ('focus' in client) {
           client.focus()
@@ -63,7 +65,6 @@ self.addEventListener('notificationclick', (event) => {
           return
         }
       }
-      // Open new window if none is currently focused
       if (self.clients.openWindow) {
         return self.clients.openWindow(targetUrl)
       }

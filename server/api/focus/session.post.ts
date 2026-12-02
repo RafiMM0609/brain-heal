@@ -1,3 +1,4 @@
+import { getHeader, getRequestURL } from 'h3'
 import type webPush from 'web-push'
 import { requireSession, getUserRedisKey } from '~/server/utils/auth'
 import { REDIS_KEYS, redisSet } from '~/server/utils/redis'
@@ -62,16 +63,18 @@ export default defineEventHandler(async (event) => {
       ? `Great job on "${session.taskTitle || 'Focus Task'}"! Time for a recharge break.`
       : 'Ready to dive back into deep work?'
     const targetUrl = isWork ? '/recovery' : '/execute'
+    const originUrl = getRequestURL(event).origin
 
     await schedulePushTimer(
       session.id,
       session.targetEndTimestamp,
-      { title: notificationTitle, body: notificationBody, icon: '/favicon.svg', url: targetUrl },
+      { title: notificationTitle, body: notificationBody, icon: '/icon-192.png', badge: '/icon-192.png', url: targetUrl },
       user.id,
-      body.pushSubscription || undefined
+      body.pushSubscription || undefined,
+      originUrl
     )
   } else {
-    cancelPushTimer(session.id)
+    await cancelPushTimer(session.id)
   }
 
   const clientId = getHeader(event, 'x-client-id') || undefined
