@@ -1,20 +1,31 @@
 <script setup lang="ts">
 import { useTaskStore } from '~/stores/useTaskStore'
+import { useFocusStore } from '~/stores/useFocusStore'
 import { useToast } from '~/composables/useToast'
 import { useSwipeModal } from '~/composables/useSwipeModal'
 import { useTaskDetailModal } from '~/composables/useTaskDetailModal'
 import { useTaskDragDrop } from '~/composables/useTaskDragDrop'
 import { useTaskActions } from '~/composables/useTaskActions'
 import type { QuadrantType, TaskItem } from '~/types/task'
-import AppTooltip from '~/components/ui/AppTooltip.vue'
 import AppModal from '~/components/ui/AppModal.vue'
 import TaskContextMenu from '~/components/ui/TaskContextMenu.vue'
 import TaskItemCard from '~/components/features/prep/TaskItemCard.vue'
-import MatrixQuadrantColumn from '~/components/features/prep/MatrixQuadrantColumn.vue'
 import TaskListSkeleton from '~/components/ui/TaskListSkeleton.vue'
+
+type FlowTab = 'today' | 'schedule' | 'inbox'
+
+interface FlowSection {
+  key: QuadrantType
+  title: string
+  hint?: string
+  dotClass: string
+  emptyText: string
+  tasks: TaskItem[]
+}
 
 const router = useRouter()
 const taskStore = useTaskStore()
+const focusStore = useFocusStore()
 const { showToast } = useToast()
 const { openSwipeModal } = useSwipeModal()
 const { openTaskDetail } = useTaskDetailModal()
@@ -31,34 +42,164 @@ const {
   wasJustDragged
 } = useTaskDragDrop()
 
+const activeTab = ref<FlowTab>('today')
 const quickAddInput = ref('')
+const showBatchInput = ref(false)
+const batchInput = ref('')
+const showBoardMenu = ref(false)
+const showEliminate = ref(false)
+const showClearConfirm = ref(false)
+const boardMenuRef = ref<HTMLElement | null>(null)
 const isTouchDevice = ref(false)
+
+const todayCount = computed(() => taskStore.doFirstTasks.length + taskStore.delegateTasks.length)
+
+const flowTabs = computed<Array<{ id: FlowTab; label: string; count: number }>>(() => [
+  { id: 'today', label: 'Today', count: todayCount.value },
+  { id: 'schedule', label: 'Schedule', count: taskStore.scheduleTasks.length },
+  { id: 'inbox', label: 'Inbox', count: taskStore.rawInbox.length }
+])
+
+const quickAddTarget = computed<QuadrantType>(() => {
+  if (activeTab.value === 'schedule') return 'schedule'
+  if (activeTab.value === 'inbox') return 'inbox'
+  return 'do-first'
+})
+
+const quickAddPlaceholder = computed(() => {
+  if (activeTab.value === 'schedule') return 'Tambah task ke Schedule... (Enter)'
+  if (activeTab.value === 'inbox') return 'Tambah task ke Raw Inbox... (Enter)'
+  return 'Tambah task ke Do First... (Enter)'
+})
+
+const activeSections = computed<FlowSection[]>(() => {
+  if (activeTab.value === 'schedule') {
+    return [
+      {
+        key: 'schedule',
+        title: 'Schedule (Dikerjakan Nanti)',
+        dotClass: 'bg-primary',
+        emptyText: 'Schedule kosong. Geser task yang dikerjakan nanti ke sini.',
+        tasks: taskStore.scheduleTasks
+      }
+    ]
+  }
+
+  if (activeTab.value === 'inbox') {
+    return [
+      {
+        key: 'inbox',
+        title: 'Raw Inbox',
+        dotClass: 'bg-outline',
+        emptyText: 'Inbox bersih. Semua task sudah disortir.',
+        tasks: taskStore.rawInbox
+      }
+    ]
+  }
+
+  const sections: FlowSection[] = [
+    {
+      key: 'do-first',
+      title: 'Do First',
+      hint: 'Urgent & High Impact',
+      dotClass: 'bg-error',
+      emptyText: 'Tidak ada task Do First. Tambah di atas atau geser dari Schedule.',
+      tasks: taskStore.doFirstTasks
+    },
+    {
+      key: 'delegate',
+      title: 'Delegate',
+      hint: 'Handoff',
+      dotClass: 'bg-status-warn',
+      emptyText: 'Tidak ada task delegate',
+      tasks: taskStore.delegateTasks
+    }
+  ]
+
+  if (showEliminate.value && taskStore.eliminateTasks.length > 0) {
+    sections.push({
+      key: 'eliminate',
+      title: 'Eliminate',
+      dotClass: 'bg-outline',
+      emptyText: '',
+      tasks: taskStore.eliminateTasks
+    })
+  }
+
+  return sections
+})
+
+function handleOutsideBoardMenu(event: MouseEvent) {
+  if (boardMenuRef.value && !boardMenuRef.value.contains(event.target as Node)) {
+    showBoardMenu.value = false
+  }
+}
 
 onMounted(() => {
   if (typeof window !== 'undefined') {
     isTouchDevice.value = 'ontouchstart' in window || navigator.maxTouchPoints > 0
+    window.addEventListener('click', handleOutsideBoardMenu)
   }
 })
 
-/**
- * Audit M-04: a plain tap used to copy the title to the clipboard as a silent
- * side effect of opening the detail sheet, which also failed silently in
- * browsers without clipboard permission. Tapping now only opens the detail;
- * copying is available where it is expected (context menu / detail modal).
- */
-function handleTaskClick(task: TaskItem) {
-  if (wasJustDragged()) {
-    return
+onUnmounted(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('click', handleOutsideBoardMenu)
   }
+})
+
+function handleTaskClick(task: TaskItem) {
+  if (wasJustDragged()) return
   openTaskDetail(task)
 }
 
-// --- Clear all tasks -------------------------------------------------------
-// Audit F-01: the destructive action fired immediately, with no confirmation
-// and no way back.
-const showClearConfirm = ref(false)
+function handleDrop(event: DragEvent, targetQuadrant: QuadrantType) {
+  onDrop(event, targetQuadrant, (taskId, quadrant) => {
+    taskStore.moveTask(taskId, quadrant)
+  })
+}
+
+async function handleQuickAdd() {
+  const title = quickAddInput.value.trim()
+  if (!title) return
+  quickAddInput.value = ''
+  await taskStore.addTask(title, quickAddTarget.value)
+}
+
+async function handleBatchSubmit() {
+  const lines = batchInput.value
+    .split('\n')
+    .map(line => line.trim())
+    .filter(Boolean)
+
+  if (lines.length === 0) return
+
+  for (const line of lines) {
+    await taskStore.addTask(line, 'inbox')
+  }
+
+  batchInput.value = ''
+  showBatchInput.value = false
+  activeTab.value = 'inbox'
+  showToast(`${lines.length} task masuk ke Raw Inbox`)
+}
+
+function handleMoveTask(taskId: string, target: QuadrantType) {
+  taskStore.moveTask(taskId, target)
+}
+
+async function handleCompleteTask(task: TaskItem) {
+  await taskStore.toggleTaskComplete(task.id)
+  showToast('Task selesai!')
+}
+
+function startFocusOnTask(task: TaskItem) {
+  focusStore.setFocusTask(task.id, task.title)
+  router.push('/execute')
+}
 
 function requestClearAll() {
+  showBoardMenu.value = false
   showClearConfirm.value = true
 }
 
@@ -72,25 +213,6 @@ async function confirmClearAll() {
     showToast('Could not delete tasks. Please try again.', 'error')
     taskStore.tasks = previous
   }
-}
-
-function handleDrop(event: DragEvent, targetQuadrant: QuadrantType) {
-  onDrop(event, targetQuadrant, (taskId, quadrant) => {
-    taskStore.moveTask(taskId, quadrant)
-  })
-}
-
-function handleQuickAdd() {
-  if (quickAddInput.value.trim()) {
-    taskStore.addTask(quickAddInput.value, 'inbox')
-    quickAddInput.value = ''
-  }
-}
-
-function startFocusOnTask(task: TaskItem) {
-  const focusStore = useFocusStore()
-  focusStore.setFocusTask(task.id, task.title)
-  router.push('/execute')
 }
 
 // Context menu state
@@ -134,145 +256,186 @@ function handleContextDetail() {
 
 function handleContextComplete() {
   if (selectedTask.value) {
-    const focusStore = useFocusStore()
     focusStore.openMentalClosure({
       id: selectedTask.value.id,
       title: selectedTask.value.title
     })
   }
 }
-
-interface QuadrantConfig {
-  key: QuadrantType
-  title: string
-  subtitle: string
-  tooltipTitle: string
-  tooltipDescription: string
-  accentColorClass: string
-  badgeClass: string
-  emptyText: string
-  tasks: TaskItem[]
-}
-
-const quadrants = computed<QuadrantConfig[]>(() => [
-  {
-    key: 'do-first',
-    title: 'Do First',
-    subtitle: 'High Urgency / High Impact',
-    tooltipTitle: 'Do First (Urgent & Important)',
-    tooltipDescription: 'Crises, deadlines, and core problems. High urgency and high impact.',
-    accentColorClass: 'bg-error',
-    badgeClass: 'bg-error-container text-on-error-container',
-    emptyText: 'Drop high urgency/high impact tasks here',
-    tasks: taskStore.doFirstTasks
-  },
-  {
-    key: 'schedule',
-    title: 'Schedule',
-    subtitle: 'Low Urgency / High Impact',
-    tooltipTitle: 'Schedule (Not Urgent & Important)',
-    tooltipDescription: 'Deep work, strategic planning, skill development. Zone of peak cognitive flow.',
-    accentColorClass: 'bg-primary',
-    badgeClass: 'bg-primary-fixed text-on-primary-fixed',
-    emptyText: 'Drop deep work tasks to schedule here',
-    tasks: taskStore.scheduleTasks
-  },
-  {
-    key: 'delegate',
-    title: 'Delegate',
-    subtitle: 'High Urgency / Low Impact',
-    tooltipTitle: 'Delegate (Urgent & Low Impact)',
-    tooltipDescription: 'Interruptions, minor administrative tasks. Creates false sense of urgency.',
-    accentColorClass: 'bg-on-primary-container',
-    badgeClass: 'bg-surface-container-high text-on-surface-variant',
-    emptyText: 'Drop tasks to delegate here',
-    tasks: taskStore.delegateTasks
-  },
-  {
-    key: 'eliminate',
-    title: 'Eliminate',
-    subtitle: 'Low Urgency / Low Impact',
-    tooltipTitle: 'Eliminate (Low Urgency & Low Impact)',
-    tooltipDescription: 'Busy work, time drains. Cognitive junk food that triggers guilt.',
-    accentColorClass: 'bg-outline',
-    badgeClass: 'bg-surface-container-high text-outline',
-    emptyText: 'Drop distraction items to eliminate here',
-    tasks: taskStore.eliminateTasks
-  }
-])
 </script>
 
 <template>
-  <div class="flex flex-col h-full max-w-full mx-auto w-full min-w-0">
-    <!-- Title & Neuroscience Header -->
-    <div class="mb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
-      <div>
-        <h1 class="text-display-lg font-bold text-primary mb-2">Priority Engine</h1>
-        <!-- Audit I-03: the neuroscience paragraph repeated on every visit pushed
-             the matrix below the fold. It now collapses to one line on small
-             screens and is available in full via the tooltip. -->
-        <p class="text-body-lg text-on-surface-variant max-w-2xl line-clamp-2 md:line-clamp-none">
-          Sort what matters before you start. Categorising tasks up front spares your prefrontal cortex for the work itself.
-        </p>
-      </div>
-      <div class="flex items-center gap-2 shrink-0 flex-wrap">
+  <div class="flex flex-col gap-4 w-full min-w-0">
+    <!-- Unified Quick Capture Bar (replaces separate Rapid Input tab) -->
+    <div class="bg-surface-container-lowest border border-surface-variant rounded-xl px-3 py-2 shadow-xs focus-within:border-primary transition-colors">
+      <div class="flex items-center gap-2">
+        <Icon name="material-symbols:add" class="text-outline text-[20px] shrink-0" aria-hidden="true" />
+        <input
+          v-model="quickAddInput"
+          @keydown.enter="handleQuickAdd"
+          type="text"
+          enterkeyhint="done"
+          :placeholder="quickAddPlaceholder"
+          aria-label="Quick add task"
+          class="flex-1 min-w-0 bg-transparent border-none outline-none text-base text-on-surface placeholder:text-outline"
+        />
         <button
-          v-if="taskStore.tasks.length > 0"
-          @click="requestClearAll()"
-          class="px-3 py-2 min-h-11 md:min-h-0 md:py-1.5 bg-error-container/40 hover:bg-error-container text-error rounded-lg text-sm font-semibold transition-colors flex items-center gap-1.5 border border-error/20"
-          title="Delete every task"
+          type="button"
+          @click="showBatchInput = !showBatchInput"
+          class="w-8 h-8 rounded-lg flex items-center justify-center transition-colors shrink-0"
+          :class="showBatchInput ? 'bg-primary/15 text-primary' : 'text-on-surface-variant hover:text-primary hover:bg-surface-container-high'"
+          title="Paste beberapa baris sekaligus (Rapid Input)"
+          aria-label="Toggle Batch Input"
         >
-          <Icon name="material-symbols:delete-sweep" class="text-[16px]" aria-hidden="true" />
-          <span>Clear All</span>
+          <Icon name="material-symbols:playlist-add" class="text-[19px]" aria-hidden="true" />
         </button>
-        <AppTooltip title="Neuroscience Note:" align="right">
-          Categorising tasks into rigid structural buckets reduces the cognitive load required to hold them in working memory. This lowers cortisol and protects focus.
-        </AppTooltip>
+        <button
+          type="button"
+          @click="handleQuickAdd"
+          class="w-8 h-8 rounded-lg bg-primary text-on-primary hover:bg-primary-container flex items-center justify-center transition-colors shrink-0 shadow-xs"
+          title="Tambah task"
+          aria-label="Tambah task"
+        >
+          <Icon name="material-symbols:arrow-forward" class="text-[17px]" aria-hidden="true" />
+        </button>
+      </div>
+
+      <!-- Expandable Batch / Rapid Input Area -->
+      <div v-if="showBatchInput" class="mt-2 pt-2.5 border-t border-surface-variant space-y-2">
+        <textarea
+          v-model="batchInput"
+          rows="3"
+          placeholder="Paste beberapa baris sekaligus (1 baris = 1 task) lalu masuk ke Raw Inbox untuk di-Swipe..."
+          class="w-full bg-transparent border-none outline-none resize-y text-base text-on-surface placeholder:text-outline"
+        />
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs text-on-surface-variant">Otomatis masuk ke Raw Inbox</span>
+          <button
+            type="button"
+            @click="handleBatchSubmit"
+            class="px-3 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:bg-primary-container transition-colors"
+          >
+            Dump ke Inbox
+          </button>
+        </div>
       </div>
     </div>
 
-    <!-- Layout Grid: Raw Inbox + 4 Quadrants -->
-    <!--
-      Audit V-03: the two-column split used to start at `lg` (1024px), which
-      squeezed the Raw Inbox column to ~192px and collapsed task titles to 0px
-      wide. The split now starts at `xl` (1280px) and the inbox keeps a floor
-      width, so 1024-1279px laptops get a readable stacked layout instead.
-    -->
-    <div class="flex flex-col xl:flex-row gap-6 flex-1 min-h-[600px] min-w-0 w-full">
-      <!-- Raw Inbox Column -->
-      <div
-        class="w-full xl:w-[20rem] xl:shrink-0 bg-surface-bright border border-surface-variant rounded-xl p-4 flex flex-col shadow-sm min-w-0"
-        :class="{ 'drag-over': activeDragOverQuadrant === 'inbox' }"
-        @dragover="onDragOver($event, 'inbox')"
-        @dragleave="onDragLeave('inbox')"
-        @drop="handleDrop($event, 'inbox')"
-      >
-        <!-- Audit V-04: title and "Swipe Mode" collided at ~1024-1280px.
-             `flex-wrap` lets the action drop to its own line instead. -->
-        <div class="flex flex-wrap justify-between items-center gap-2 mb-4 pb-2 border-b border-surface-variant">
-          <h2 class="text-headline-md font-semibold text-on-surface">Raw inbox</h2>
-          <div class="flex items-center gap-2">
+    <!-- Segmented Flow Tabs + Swipe + Board Menu -->
+    <div class="flex items-center justify-between gap-2 border-b border-surface-variant pb-2.5">
+      <div class="flex items-center gap-1 overflow-x-auto" role="tablist" aria-label="Task buckets">
+        <button
+          v-for="tab in flowTabs"
+          :key="tab.id"
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === tab.id"
+          @click="activeTab = tab.id"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap"
+          :class="activeTab === tab.id
+            ? 'bg-surface-container-high text-on-surface shadow-xs'
+            : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low'"
+        >
+          <span>{{ tab.label }}</span>
+          <span class="px-1.5 py-0.5 rounded-full text-[11px] bg-surface-container text-on-surface-variant">
+            {{ tab.count }}
+          </span>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button
+          v-if="taskStore.rawInbox.length > 0"
+          type="button"
+          @click="openSwipeModal()"
+          class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 text-xs font-semibold transition-colors"
+          title="Buka Swipe Priority Mode"
+        >
+          <Icon name="material-symbols:swipe" class="text-[16px]" aria-hidden="true" />
+          <span>Swipe</span>
+        </button>
+
+        <div ref="boardMenuRef" class="relative">
+          <button
+            type="button"
+            @click.stop="showBoardMenu = !showBoardMenu"
+            class="w-8 h-8 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high flex items-center justify-center transition-colors"
+            title="Opsi Board"
+            aria-label="Opsi Board"
+          >
+            <Icon name="material-symbols:more-horiz" class="text-[19px]" aria-hidden="true" />
+          </button>
+
+          <div
+            v-if="showBoardMenu"
+            class="absolute right-0 top-full mt-1.5 w-48 bg-surface-bright border border-surface-variant rounded-xl shadow-xl py-1.5 z-30 text-xs"
+          >
             <button
-              v-if="taskStore.rawInbox.length > 0"
-              @click="openSwipeModal()"
-              class="px-2.5 py-2 xl:py-1 min-h-11 xl:min-h-0 bg-primary text-on-primary font-bold rounded-lg text-sm flex items-center gap-1.5 hover:bg-primary-container shadow-xs transition-all"
-              title="Open Swipe Priority Mode"
+              v-if="taskStore.eliminateTasks.length > 0"
+              type="button"
+              @click="showEliminate = !showEliminate; showBoardMenu = false"
+              class="w-full px-3 py-2 text-left text-on-surface hover:bg-surface-container-low flex items-center justify-between"
             >
-              <Icon name="material-symbols:swipe" class="text-[16px]" aria-hidden="true" />
-              <span>Swipe Mode</span>
+              <span>{{ showEliminate ? 'Sembunyikan Eliminate' : 'Lihat Eliminate' }}</span>
+              <span class="text-outline">{{ taskStore.eliminateTasks.length }}</span>
             </button>
-            <Icon name="material-symbols:inbox" class="text-outline text-[24px]" aria-hidden="true" />
+            <button
+              v-if="taskStore.tasks.length > 0"
+              type="button"
+              @click="requestClearAll"
+              class="w-full px-3 py-2 text-left text-error hover:bg-error-container/20 flex items-center gap-2 font-medium"
+            >
+              <Icon name="material-symbols:delete-sweep" class="text-[16px]" aria-hidden="true" />
+              <span>Clear All Tasks</span>
+            </button>
+            <div v-if="taskStore.tasks.length === 0" class="px-3 py-2 text-outline">
+              Tidak ada aksi tersedia
+            </div>
           </div>
         </div>
+      </div>
+    </div>
 
-        <div class="flex-1 overflow-y-auto pr-1 space-y-3 min-h-[150px]">
-          <TaskListSkeleton v-if="taskStore.isLoading && taskStore.rawInbox.length === 0" :rows="4" />
+    <!-- Active Flow Sections -->
+    <div class="space-y-5">
+      <section
+        v-for="section in activeSections"
+        :key="section.key"
+        class="matrix-quadrant rounded-xl p-1 -m-1 transition-colors"
+        :class="[
+          { 'drag-over': activeDragOverQuadrant === section.key },
+          section.key === 'eliminate' ? 'pt-3 border-t border-surface-variant rounded-none' : ''
+        ]"
+        @dragover="onDragOver($event, section.key)"
+        @dragleave="onDragLeave(section.key)"
+        @drop="handleDrop($event, section.key)"
+      >
+        <div class="flex items-center justify-between mb-2.5 px-1">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full shrink-0" :class="section.dotClass" />
+            <h2 class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
+              {{ section.title }} · {{ section.tasks.length }}
+            </h2>
+          </div>
+          <span v-if="section.hint" class="text-[11px] text-outline hidden sm:inline">{{ section.hint }}</span>
+          <button
+            v-else-if="section.key === 'eliminate'"
+            type="button"
+            @click="showEliminate = false"
+            class="text-[11px] text-outline hover:text-on-surface"
+          >
+            Tutup
+          </button>
+        </div>
+
+        <div class="space-y-2">
+          <TaskListSkeleton v-if="taskStore.isLoading && section.tasks.length === 0" :rows="3" />
 
           <TaskItemCard
-            v-for="task in taskStore.rawInbox"
+            v-for="task in section.tasks"
             :key="task.id"
             :task="task"
-            variant="inbox"
+            :variant="section.key"
             :is-touch-device="isTouchDevice"
             :is-dragging="draggedTaskId === task.id"
             @click="handleTaskClick"
@@ -280,76 +443,19 @@ const quadrants = computed<QuadrantConfig[]>(() => [
             @dragend="onDragEnd"
             @contextmenu="onTaskContextMenu"
             @focus="startFocusOnTask"
+            @move="handleMoveTask"
+            @complete="handleCompleteTask"
             @delete="deleteTaskWithUndo"
           />
 
           <div
-            v-if="!taskStore.isLoading && taskStore.rawInbox.length === 0"
-            class="text-center text-on-surface-variant text-sm py-8 px-3 border border-dashed border-surface-variant rounded-lg"
+            v-if="!taskStore.isLoading && section.tasks.length === 0"
+            class="text-center text-outline text-xs py-6 border border-dashed border-surface-variant rounded-xl"
           >
-            <p class="font-semibold text-on-surface mb-1">Nothing captured yet</p>
-            <p>Type below to add your first task, or use Rapid Input for a brain dump.</p>
+            {{ section.emptyText }}
           </div>
         </div>
-
-        <!-- Quick Add Field -->
-        <div class="mt-4 pt-4 border-t border-surface-variant">
-          <div class="relative">
-            <input
-              v-model="quickAddInput"
-              @keydown.enter="handleQuickAdd"
-              type="text"
-              enterkeyhint="done"
-              placeholder="Quick add task..."
-              aria-label="Quick add task"
-              class="w-full pl-3.5 pr-11 min-h-12 py-3 bg-surface-container-low border border-surface-variant rounded-xl text-base text-on-surface focus:ring-2 focus:ring-primary focus:bg-surface-bright transition-all"
-            />
-            <button
-              @click="handleQuickAdd"
-              aria-label="Add task to Raw Inbox"
-              class="absolute right-1 top-1/2 -translate-y-1/2 min-h-11 min-w-11 flex items-center justify-center text-primary hover:bg-primary-container hover:text-on-primary-container rounded-md transition-colors"
-            >
-              <Icon name="material-symbols:add" class="text-[20px]" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Matrix 2x2 Grid -->
-      <div class="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4 relative min-w-0 w-full">
-        <MatrixQuadrantColumn
-          v-for="q in quadrants"
-          :key="q.key"
-          :title="q.title"
-          :subtitle="q.subtitle"
-          :tooltip-title="q.tooltipTitle"
-          :tooltip-description="q.tooltipDescription"
-          :badge-count="q.tasks.length"
-          :quadrant="q.key"
-          :accent-color-class="q.accentColorClass"
-          :badge-class="q.badgeClass"
-          :is-active-drag-over="activeDragOverQuadrant === q.key"
-          :empty-text="q.emptyText"
-          @dragover="onDragOver"
-          @dragleave="onDragLeave"
-          @drop="handleDrop"
-        >
-          <TaskItemCard
-            v-for="task in q.tasks"
-            :key="task.id"
-            :task="task"
-            :variant="q.key"
-            :is-touch-device="isTouchDevice"
-            :is-dragging="draggedTaskId === task.id"
-            @click="handleTaskClick"
-            @dragstart="onDragStart"
-            @dragend="onDragEnd"
-            @contextmenu="onTaskContextMenu"
-            @focus="startFocusOnTask"
-            @delete="deleteTaskWithUndo"
-          />
-        </MatrixQuadrantColumn>
-      </div>
+      </section>
     </div>
 
     <!-- Floating Right-Click Context Menu -->
@@ -366,7 +472,7 @@ const quadrants = computed<QuadrantConfig[]>(() => [
       @delete="handleContextDelete"
     />
 
-    <!-- Confirmation for the destructive "Clear All" action (Audit F-01) -->
+    <!-- Confirmation for the destructive "Clear All" action -->
     <AppModal
       :isOpen="showClearConfirm"
       title="Delete all tasks?"
