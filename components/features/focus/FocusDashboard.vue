@@ -225,20 +225,21 @@ function handleVolumeInput(event: Event) {
             <span>Ambient</span>
           </span>
 
-          <div class="flex items-center gap-1" role="group" aria-label="Ambient sound preset">
+          <div class="flex items-center gap-1.5" role="group" aria-label="Ambient sound preset">
             <button
               v-for="preset in ambientPresets"
               :key="preset.id"
               type="button"
               @click="handleSelectAmbient(preset.id)"
               :aria-pressed="ambientPreset === preset.id"
-              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors"
+              :title="preset.label"
+              :aria-label="preset.label"
+              class="w-9 h-9 rounded-lg flex items-center justify-center transition-colors shrink-0"
               :class="ambientPreset === preset.id
                 ? 'bg-primary text-on-primary shadow-2xs'
                 : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high'"
             >
-              <Icon :name="preset.icon" class="text-[14px]" aria-hidden="true" />
-              <span>{{ preset.label }}</span>
+              <Icon :name="preset.icon" class="text-[18px]" aria-hidden="true" />
             </button>
           </div>
         </div>
