@@ -101,6 +101,7 @@ const textVariantClass = computed(() => {
 
     <!-- Compact Icon-Only Actions -->
     <div class="flex items-center gap-1 shrink-0">
+      <!-- Promote to Do First (Delegate, Schedule, Inbox, Eliminate) -->
       <button
         v-if="variant !== 'do-first'"
         type="button"
@@ -112,6 +113,7 @@ const textVariantClass = computed(() => {
         <Icon name="material-symbols:arrow-upward" class="text-[16px]" aria-hidden="true" />
       </button>
 
+      <!-- Focus Mode (Do First & Schedule) -->
       <button
         v-if="variant === 'do-first' || variant === 'schedule'"
         type="button"
@@ -123,8 +125,21 @@ const textVariantClass = computed(() => {
         <Icon name="material-symbols:bolt" class="text-[16px]" aria-hidden="true" />
       </button>
 
+      <!-- Move down to Delegate (Do First & Inbox) -->
       <button
-        v-if="variant !== 'schedule'"
+        v-if="variant === 'do-first' || variant === 'inbox'"
+        type="button"
+        @click.stop="emit('move', task.id, 'delegate')"
+        class="w-7 h-7 rounded-lg text-on-surface-variant hover:text-status-warn hover:bg-status-warn-surface transition-colors flex items-center justify-center"
+        title="Pindah ke Delegate"
+        aria-label="Pindah ke Delegate"
+      >
+        <Icon name="material-symbols:arrow-downward" class="text-[16px]" aria-hidden="true" />
+      </button>
+
+      <!-- Move to Schedule / Later (Delegate, Inbox, Eliminate) -->
+      <button
+        v-if="variant === 'delegate' || variant === 'inbox' || variant === 'eliminate'"
         type="button"
         @click.stop="emit('move', task.id, 'schedule')"
         class="w-7 h-7 rounded-lg text-on-surface-variant hover:text-primary hover:bg-surface-container-high transition-colors flex items-center justify-center"
@@ -134,6 +149,7 @@ const textVariantClass = computed(() => {
         <Icon name="material-symbols:schedule" class="text-[16px]" aria-hidden="true" />
       </button>
 
+      <!-- Delete -->
       <button
         type="button"
         @click.stop="emit('delete', task.id)"
