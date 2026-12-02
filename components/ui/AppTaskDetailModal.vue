@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { useTaskStore } from '~/stores/useTaskStore'
 import { useFocusStore } from '~/stores/useFocusStore'
 import { useTaskDetailModal } from '~/composables/useTaskDetailModal'
+import { useTaskActions } from '~/composables/useTaskActions'
 import { useToast } from '~/composables/useToast'
 import { copyTextToClipboard } from '~/utils/clipboard'
 import type { QuadrantType } from '~/types/task'
@@ -9,7 +9,7 @@ import AppModal from '~/components/ui/AppModal.vue'
 
 const router = useRouter()
 const focusStore = useFocusStore()
-const taskStore = useTaskStore()
+const { deleteTaskWithUndo } = useTaskActions()
 const { showToast } = useToast()
 const { isModalOpen, selectedTask, closeTaskDetail } = useTaskDetailModal()
 
@@ -24,7 +24,7 @@ function handleDelete() {
   if (!selectedTask.value) return
   const task = selectedTask.value
   closeTaskDetail()
-  taskStore.deleteTask(task.id, { undoable: true })
+  deleteTaskWithUndo(task.id)
 }
 
 async function handleCopy() {
@@ -57,16 +57,14 @@ function getQuadrantColorClass(quadrant: QuadrantType) {
 <template>
   <AppModal
     :isOpen="isModalOpen"
-    title="Task detail"
+    title="Task"
     @close="closeTaskDetail"
   >
     <template #header>
-      <h3 id="modal-title" class="text-headline-md font-semibold text-primary truncate">
-        Task detail
-      </h3>
       <button
+        type="button"
         @click="handleDelete"
-        class="ml-auto mr-1 min-h-11 md:min-h-0 text-sm font-semibold text-error hover:bg-error/10 px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 active:scale-95"
+        class="ml-auto min-h-11 sm:min-h-0 text-sm font-semibold text-error hover:bg-error/10 px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 active:scale-95 shrink-0"
       >
         <Icon name="material-symbols:delete-outline" class="text-[18px]" aria-hidden="true" />
         <span>Delete</span>
