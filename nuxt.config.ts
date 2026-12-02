@@ -117,6 +117,7 @@ export default defineNuxtConfig({
             "worker-src 'self' blob:",
             "style-src 'self' 'unsafe-inline'",
             "img-src 'self' data: blob: https://lh3.googleusercontent.com",
+            "media-src 'self' blob: data:",
             "font-src 'self' data:",
             "connect-src 'self'",
             "object-src 'none'",

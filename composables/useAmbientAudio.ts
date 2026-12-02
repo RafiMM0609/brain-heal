@@ -112,7 +112,7 @@ export function generateAmbientSamples(
       b3 = 0.86650 * b3 + white * 0.3104856
       b4 = 0.55000 * b4 + white * 0.5329522
       b5 = -0.7616 * b5 - white * 0.0168980
-      const pink = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.08
+      const pink = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.16
       b6 = white * 0.115926
       // Smooth 2-cycle modulation across the loop so it wraps cleanly
       const swell = 0.85 + 0.15 * Math.sin((2 * Math.PI * 2 * i) / totalSamples)
@@ -131,7 +131,7 @@ export function generateAmbientSamples(
         0.42 * Math.sin(2 * Math.PI * f1 * t)
         + 0.28 * Math.sin(2 * Math.PI * f2 * t)
         + 0.14 * Math.sin(2 * Math.PI * f3 * t)
-      samples[i] = Math.max(-0.9, Math.min(0.9, val * 0.32 * lfo))
+      samples[i] = Math.max(-0.9, Math.min(0.9, val * 0.48 * lfo))
     }
   }
 
