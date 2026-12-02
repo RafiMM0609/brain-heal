@@ -142,6 +142,24 @@ describe('AppModal sheet drag-to-dismiss', () => {
 
     expect(el.style.transform).toBe('')
   })
+
+  it('does not capture pointer or start a drag when pressing the header close button', async () => {
+    const onClose = vi.fn()
+    mountModal({ isOpen: true, title: 'Close button', onClose })
+    await nextFrame()
+
+    const el = sheet()!
+    const captureSpy = vi.fn()
+    el.setPointerCapture = captureSpy
+
+    const closeBtn = el.querySelector<HTMLButtonElement>('button[aria-label="Close dialog"]')!
+    closeBtn.dispatchEvent(pointer('pointerdown', 100, 0))
+    expect(captureSpy).not.toHaveBeenCalled()
+    expect(el.classList.contains('gesture-tracking')).toBe(false)
+
+    closeBtn.click()
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
 })
 
 function nextFrame() {

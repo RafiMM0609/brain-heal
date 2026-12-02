@@ -73,8 +73,10 @@ function onSheetPointerDown(e: PointerEvent) {
   if (!el) return
 
   // Only from the handle / header region, so content stays scrollable.
+  // Never hijack taps on interactive controls (e.g. Close / Delete buttons) inside the header.
   const target = e.target as HTMLElement | null
   if (!target?.closest('[data-sheet-drag-handle]')) return
+  if (target.closest('button, a, input, textarea, select, [role="button"]')) return
 
   drag.active = true
   drag.pointerId = e.pointerId
@@ -366,6 +368,7 @@ watch(
               </h3>
               <slot name="header" />
               <button
+                type="button"
                 @click="handleClose"
                 class="text-outline hover:text-primary transition-colors p-2 -mr-1 rounded-lg min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 flex items-center justify-center"
                 aria-label="Close dialog"
