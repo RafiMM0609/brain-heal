@@ -46,10 +46,12 @@ const activeTab = ref<FlowTab>('today')
 const quickAddInput = ref('')
 const showBatchInput = ref(false)
 const batchInput = ref('')
-const showBoardMenu = ref(false)
+const isBoardMenuOpen = ref(false)
 const showEliminate = ref(false)
 const showClearConfirm = ref(false)
-const boardMenuRef = ref<HTMLElement | null>(null)
+const boardTriggerRef = ref<HTMLButtonElement | null>(null)
+const boardPopoverRef = ref<HTMLElement | null>(null)
+const boardPopoverStyle = ref<Record<string, string>>({})
 const isTouchDevice = ref(false)
 
 const todayCount = computed(() => taskStore.doFirstTasks.length + taskStore.delegateTasks.length)
@@ -129,22 +131,46 @@ const activeSections = computed<FlowSection[]>(() => {
   return sections
 })
 
-function handleOutsideBoardMenu(event: MouseEvent) {
-  if (boardMenuRef.value && !boardMenuRef.value.contains(event.target as Node)) {
-    showBoardMenu.value = false
+function positionBoardPopover() {
+  const trigger = boardTriggerRef.value
+  if (!trigger || typeof window === 'undefined') return
+  const rect = trigger.getBoundingClientRect()
+  const rightOffset = Math.max(12, window.innerWidth - rect.right)
+  boardPopoverStyle.value = {
+    top: `${Math.round(rect.bottom + 6)}px`,
+    right: `${Math.round(rightOffset)}px`,
+    left: 'auto',
+    bottom: 'auto'
   }
+}
+
+function onBoardMenuBeforeToggle(event: Event) {
+  const toggleEvent = event as ToggleEvent
+  if (toggleEvent.newState === 'open') {
+    positionBoardPopover()
+  }
+}
+
+function onBoardMenuToggle(event: Event) {
+  const toggleEvent = event as ToggleEvent
+  isBoardMenuOpen.value = toggleEvent.newState === 'open'
+}
+
+function closeBoardMenu() {
+  const popoverEl = boardPopoverRef.value as (HTMLElement & { hidePopover?: () => void }) | null
+  if (popoverEl && typeof popoverEl.hidePopover === 'function') {
+    try {
+      popoverEl.hidePopover()
+    } catch {
+      // Popover may already be closed
+    }
+  }
+  isBoardMenuOpen.value = false
 }
 
 onMounted(() => {
   if (typeof window !== 'undefined') {
     isTouchDevice.value = 'ontouchstart' in window || navigator.maxTouchPoints > 0
-    window.addEventListener('click', handleOutsideBoardMenu)
-  }
-})
-
-onUnmounted(() => {
-  if (typeof window !== 'undefined') {
-    window.removeEventListener('click', handleOutsideBoardMenu)
   }
 })
 
@@ -198,8 +224,13 @@ function startFocusOnTask(task: TaskItem) {
   router.push('/execute')
 }
 
+function toggleEliminateSection() {
+  showEliminate.value = !showEliminate.value
+  closeBoardMenu()
+}
+
 function requestClearAll() {
-  showBoardMenu.value = false
+  closeBoardMenu()
   showClearConfirm.value = true
 }
 
@@ -355,25 +386,36 @@ function handleContextComplete() {
           <span>Swipe</span>
         </button>
 
-        <div ref="boardMenuRef" class="relative">
+        <div class="relative">
           <button
+            ref="boardTriggerRef"
             type="button"
-            @click.stop="showBoardMenu = !showBoardMenu"
+            popovertarget="board-options-popover"
             class="w-8 h-8 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high flex items-center justify-center transition-colors"
+            :class="{ 'bg-surface-container-high text-on-surface': isBoardMenuOpen }"
             title="Opsi Board"
             aria-label="Opsi Board"
+            aria-haspopup="menu"
+            :aria-expanded="isBoardMenuOpen"
           >
             <Icon name="material-symbols:more-horiz" class="text-[19px]" aria-hidden="true" />
           </button>
 
           <div
-            v-if="showBoardMenu"
-            class="absolute right-0 top-full mt-1.5 w-48 bg-surface-bright border border-surface-variant rounded-xl shadow-xl py-1.5 z-30 text-xs"
+            id="board-options-popover"
+            ref="boardPopoverRef"
+            popover="auto"
+            role="menu"
+            :style="boardPopoverStyle"
+            @beforetoggle="onBoardMenuBeforeToggle"
+            @toggle="onBoardMenuToggle"
+            class="native-popover m-0 fixed w-48 bg-surface-bright border border-surface-variant rounded-xl shadow-xl py-1.5 text-xs text-on-surface"
           >
             <button
               v-if="taskStore.eliminateTasks.length > 0"
               type="button"
-              @click="showEliminate = !showEliminate; showBoardMenu = false"
+              role="menuitem"
+              @click="toggleEliminateSection"
               class="w-full px-3 py-2 text-left text-on-surface hover:bg-surface-container-low flex items-center justify-between"
             >
               <span>{{ showEliminate ? 'Sembunyikan Eliminate' : 'Lihat Eliminate' }}</span>
@@ -382,6 +424,7 @@ function handleContextComplete() {
             <button
               v-if="taskStore.tasks.length > 0"
               type="button"
+              role="menuitem"
               @click="requestClearAll"
               class="w-full px-3 py-2 text-left text-error hover:bg-error-container/20 flex items-center gap-2 font-medium"
             >
@@ -503,3 +546,23 @@ function handleContextComplete() {
     </AppModal>
   </div>
 </template>
+
+<style scoped>
+.native-popover {
+  opacity: 0;
+  transform: scale(0.96) translateY(-4px);
+  transition: opacity 140ms ease-out, transform 140ms ease-out, overlay 140ms allow-discrete, display 140ms allow-discrete;
+}
+
+.native-popover:popover-open {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+}
+
+@starting-style {
+  .native-popover:popover-open {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+}
+</style>

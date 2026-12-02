@@ -20,7 +20,9 @@ const { isDark, toggle: toggleColorMode } = useColorMode()
 
 const isProfileMenuOpen = ref(false)
 const isTestingPush = ref(false)
-const profileMenuRef = ref<HTMLElement | null>(null)
+const profileTriggerRef = ref<HTMLButtonElement | null>(null)
+const profilePopoverRef = ref<HTMLElement | null>(null)
+const profilePopoverStyle = ref<Record<string, string>>({})
 
 interface NavItem {
   label: string
@@ -40,11 +42,40 @@ function isLinkActive(path: string): boolean {
   return route.path.startsWith(path)
 }
 
-function toggleProfileMenu() {
-  isProfileMenuOpen.value = !isProfileMenuOpen.value
+function positionProfilePopover() {
+  const trigger = profileTriggerRef.value
+  if (!trigger || typeof window === 'undefined') return
+  const rect = trigger.getBoundingClientRect()
+  const rightOffset = Math.max(12, window.innerWidth - rect.right)
+  profilePopoverStyle.value = {
+    top: `${Math.round(rect.bottom + 8)}px`,
+    right: `${Math.round(rightOffset)}px`,
+    left: 'auto',
+    bottom: 'auto'
+  }
+}
+
+function onProfileBeforeToggle(event: Event) {
+  const toggleEvent = event as ToggleEvent
+  if (toggleEvent.newState === 'open') {
+    positionProfilePopover()
+  }
+}
+
+function onProfileToggle(event: Event) {
+  const toggleEvent = event as ToggleEvent
+  isProfileMenuOpen.value = toggleEvent.newState === 'open'
 }
 
 function closeProfileMenu() {
+  const popoverEl = profilePopoverRef.value as (HTMLElement & { hidePopover?: () => void }) | null
+  if (popoverEl && typeof popoverEl.hidePopover === 'function') {
+    try {
+      popoverEl.hidePopover()
+    } catch {
+      // Popover may already be closed
+    }
+  }
   isProfileMenuOpen.value = false
 }
 
@@ -52,12 +83,6 @@ function handleLogout() {
   closeProfileMenu()
   authStore.logout()
   router.push('/login')
-}
-
-function handleClickOutside(event: MouseEvent) {
-  if (profileMenuRef.value && !profileMenuRef.value.contains(event.target as Node)) {
-    isProfileMenuOpen.value = false
-  }
 }
 
 async function handleTestPush() {
@@ -71,14 +96,9 @@ async function handleTestPush() {
 }
 
 onMounted(() => {
-  window.addEventListener('click', handleClickOutside)
   if (isPermissionGranted.value) {
     setupWebPush().catch(() => {})
   }
-})
-
-onUnmounted(() => {
-  window.removeEventListener('click', handleClickOutside)
 })
 </script>
 
@@ -184,99 +204,112 @@ onUnmounted(() => {
           />
         </button>
 
-        <!-- User Profile Avatar Dropdown Trigger -->
-        <div ref="profileMenuRef" class="relative ml-0.5">
+        <!-- User Profile Avatar Dropdown Trigger (Native Popover API) -->
+        <div class="relative ml-0.5">
           <button
-            @click.stop="toggleProfileMenu"
+            ref="profileTriggerRef"
+            type="button"
+            popovertarget="profile-menu-popover"
             class="flex items-center gap-1 p-0.5 rounded-full hover:bg-surface-container-low transition-all border border-transparent hover:border-surface-variant"
             :class="{ 'bg-surface-container-low border-surface-variant': isProfileMenuOpen }"
             title="Profile Menu"
             aria-label="Profile Menu"
+            aria-haspopup="menu"
             :aria-expanded="isProfileMenuOpen"
           >
             <UserAvatar :src="authStore.user?.avatarUrl" :name="authStore.user?.name" size="sm" />
           </button>
 
-          <!-- Backdrop overlay for mobile screen click-outside -->
+          <!-- Native Popover Dropdown Menu (top-layer, built-in light-dismiss & Escape) -->
           <div
-            v-if="isProfileMenuOpen"
-            @click="closeProfileMenu"
-            class="fixed inset-0 z-40 md:hidden bg-black/10 backdrop-blur-[1px]"
-          />
-
-          <!-- Profile Dropdown Menu -->
-          <Transition
-            enter-active-class="transition duration-150 ease-out"
-            enter-from-class="transform scale-95 opacity-0"
-            enter-to-class="transform scale-100 opacity-100"
-            leave-active-class="transition duration-100 ease-in"
-            leave-from-class="transform scale-100 opacity-100"
-            leave-to-class="transform scale-95 opacity-0"
+            id="profile-menu-popover"
+            ref="profilePopoverRef"
+            popover="auto"
+            :style="profilePopoverStyle"
+            @beforetoggle="onProfileBeforeToggle"
+            @toggle="onProfileToggle"
+            class="native-popover m-0 fixed w-72 max-w-[calc(100vw-1.5rem)] bg-surface-bright rounded-2xl border border-surface-variant shadow-2xl p-4 overflow-hidden text-on-surface"
           >
-            <div
-              v-if="isProfileMenuOpen"
-              class="absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-1.5rem)] bg-surface-bright rounded-2xl border border-surface-variant shadow-2xl z-50 p-4 overflow-hidden"
-            >
-              <!-- User Info Header -->
-              <div class="flex items-center gap-3 pb-3 border-b border-surface-variant">
-                <UserAvatar :src="authStore.user?.avatarUrl" :name="authStore.user?.name" size="lg" />
-                <div class="flex flex-col min-w-0 flex-1">
-                  <div class="flex items-center gap-1.5">
-                    <h4 class="text-sm font-bold text-on-surface truncate">
-                      {{ authStore.user?.name || 'Guest User' }}
-                    </h4>
-                    <span v-if="authStore.user?.isGuest" class="text-xs px-1.5 py-0.5 bg-primary-fixed text-on-primary-fixed rounded font-bold uppercase shrink-0">
-                      GUEST
-                    </span>
-                  </div>
-                  <p class="text-sm text-on-surface-variant truncate mt-0.5">
-                    {{ authStore.user?.email || (authStore.user?.isGuest ? 'guest@cognitivelab.local' : 'No email set') }}
-                  </p>
-                </div>
-              </div>
-
-              <!-- Cloud Storage Status Info -->
-              <div class="my-2 p-2.5 rounded-xl bg-surface-container-low/70 border border-surface-variant flex items-center justify-between text-sm">
-                <div class="flex items-center gap-2">
-                  <Icon name="material-symbols:cloud-done" class="text-[18px]" :class="isRedisConnected ? 'text-emerald-500' : 'text-amber-500'" />
-                  <span class="font-medium text-on-surface">Upstash Storage</span>
-                </div>
-                <span class="text-xs font-mono px-2 py-0.5 rounded-full font-bold" :class="isRedisConnected ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'">
-                  {{ isRedisConnected ? 'Connected' : 'Offline' }}
-                </span>
-              </div>
-
-              <!-- Menu Options -->
-              <div class="pt-1 space-y-1">
-                <button
-                  type="button"
-                  @click="handleTestPush"
-                  :disabled="isTestingPush"
-                  class="flex items-center justify-between gap-3 w-full px-3 py-2 rounded-xl text-sm font-medium text-on-surface hover:bg-surface-container-low transition-colors disabled:opacity-60"
-                >
-                  <span class="flex items-center gap-3">
-                    <Icon name="material-symbols:notifications-active" class="text-[20px] text-primary" aria-hidden="true" />
-                    <span>{{ isTestingPush ? 'Mengirim Test...' : 'Test Push Notification' }}</span>
+            <!-- User Info Header -->
+            <div class="flex items-center gap-3 pb-3 border-b border-surface-variant">
+              <UserAvatar :src="authStore.user?.avatarUrl" :name="authStore.user?.name" size="lg" />
+              <div class="flex flex-col min-w-0 flex-1">
+                <div class="flex items-center gap-1.5">
+                  <h4 class="text-sm font-bold text-on-surface truncate">
+                    {{ authStore.user?.name || 'Guest User' }}
+                  </h4>
+                  <span v-if="authStore.user?.isGuest" class="text-xs px-1.5 py-0.5 bg-primary-fixed text-on-primary-fixed rounded font-bold uppercase shrink-0">
+                    GUEST
                   </span>
-                  <span
-                    class="text-[11px] font-semibold px-2 py-0.5 rounded-full"
-                    :class="isPermissionGranted ? 'bg-status-online-surface text-status-online' : 'bg-surface-container-high text-on-surface-variant'"
-                  >
-                    {{ isPermissionGranted ? 'On' : 'Off' }}
-                  </span>
-                </button>
-                <button
-                  @click="handleLogout"
-                  class="flex items-center gap-3 w-full px-3 py-2 rounded-xl text-sm font-medium text-error hover:bg-error-container/20 transition-colors"
-                >
-                  <Icon name="material-symbols:logout" class="text-[20px] text-error" />
-                  <span>Logout</span>
-                </button>
+                </div>
+                <p class="text-sm text-on-surface-variant truncate mt-0.5">
+                  {{ authStore.user?.email || (authStore.user?.isGuest ? 'guest@cognitivelab.local' : 'No email set') }}
+                </p>
               </div>
             </div>
-          </Transition>
+
+            <!-- Cloud Storage Status Info -->
+            <div class="my-2 p-2.5 rounded-xl bg-surface-container-low/70 border border-surface-variant flex items-center justify-between text-sm">
+              <div class="flex items-center gap-2">
+                <Icon name="material-symbols:cloud-done" class="text-[18px]" :class="isRedisConnected ? 'text-emerald-500' : 'text-amber-500'" />
+                <span class="font-medium text-on-surface">Upstash Storage</span>
+              </div>
+              <span class="text-xs font-mono px-2 py-0.5 rounded-full font-bold" :class="isRedisConnected ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'">
+                {{ isRedisConnected ? 'Connected' : 'Offline' }}
+              </span>
+            </div>
+
+            <!-- Menu Options -->
+            <div class="pt-1 space-y-1">
+              <button
+                type="button"
+                @click="handleTestPush"
+                :disabled="isTestingPush"
+                class="flex items-center justify-between gap-3 w-full px-3 py-2 rounded-xl text-sm font-medium text-on-surface hover:bg-surface-container-low transition-colors disabled:opacity-60"
+              >
+                <span class="flex items-center gap-3">
+                  <Icon name="material-symbols:notifications-active" class="text-[20px] text-primary" aria-hidden="true" />
+                  <span>{{ isTestingPush ? 'Mengirim Test...' : 'Test Push Notification' }}</span>
+                </span>
+                <span
+                  class="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                  :class="isPermissionGranted ? 'bg-status-online-surface text-status-online' : 'bg-surface-container-high text-on-surface-variant'"
+                >
+                  {{ isPermissionGranted ? 'On' : 'Off' }}
+                </span>
+              </button>
+              <button
+                type="button"
+                @click="handleLogout"
+                class="flex items-center gap-3 w-full px-3 py-2 rounded-xl text-sm font-medium text-error hover:bg-error-container/20 transition-colors"
+              >
+                <Icon name="material-symbols:logout" class="text-[20px] text-error" />
+                <span>Logout</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
   </header>
 </template>
+
+<style scoped>
+.native-popover {
+  opacity: 0;
+  transform: scale(0.96) translateY(-4px);
+  transition: opacity 150ms ease-out, transform 150ms ease-out, overlay 150ms allow-discrete, display 150ms allow-discrete;
+}
+
+.native-popover:popover-open {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+}
+
+@starting-style {
+  .native-popover:popover-open {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+}
+</style>

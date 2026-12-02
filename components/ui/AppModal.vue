@@ -17,6 +17,7 @@ const emit = defineEmits<{
   (e: 'close'): void
 }>()
 
+const nativeDialogRef = ref<HTMLDialogElement | null>(null)
 const dialogRef = ref<HTMLElement | null>(null)
 
 function handleClose() {
@@ -194,71 +195,26 @@ function updateViewport() {
   }
 }
 
-// --- Focus management ------------------------------------------------------
-// Audit A-03: focus could leave the dialog on Tab, and the page behind the
-// overlay still scrolled. Both are handled here so every modal inherits it.
-
-const FOCUSABLE = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled]):not([type="hidden"])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])'
-].join(',')
-
+// Native <dialog>.showModal() handles Top Layer rendering, inert background,
+// and browser focus-trapping. We only keep initial autofocus & scroll lock.
 let lastFocused: HTMLElement | null = null
 let previousBodyOverflow = ''
 
-function focusableElements(): HTMLElement[] {
-  const root = dialogRef.value
-  if (!root) return []
-  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-    (el) => el.offsetParent !== null || el === document.activeElement
-  )
-}
-
 function focusFirst() {
-  const nodes = focusableElements()
-  // Prefer an element the dialog explicitly marked as the initial target.
-  const preferred = dialogRef.value?.querySelector<HTMLElement>('[data-autofocus]')
-  const target = preferred || nodes[0] || dialogRef.value
+  const root = dialogRef.value
+  if (!root) return
+  const preferred = root.querySelector<HTMLElement>('[data-autofocus]')
+  const firstInteractive = root.querySelector<HTMLElement>(
+    'button:not([disabled]), input:not([disabled]):not([type="hidden"]), a[href], select:not([disabled]), textarea:not([disabled])'
+  )
+  const target = preferred || firstInteractive || root
   target?.focus?.({ preventScroll: true })
 }
 
 function handleKeydown(e: KeyboardEvent) {
   if (!props.isOpen) return
-
   if (e.key === 'Escape') {
     handleClose()
-    return
-  }
-
-  if (e.key !== 'Tab') return
-
-  const nodes = focusableElements()
-  if (nodes.length === 0) {
-    e.preventDefault()
-    return
-  }
-
-  const first = nodes[0]
-  const last = nodes[nodes.length - 1]
-  const active = document.activeElement as HTMLElement | null
-
-  // Keep focus inside the dialog.
-  if (!active || !dialogRef.value?.contains(active)) {
-    e.preventDefault()
-    first.focus()
-    return
-  }
-
-  if (e.shiftKey && active === first) {
-    e.preventDefault()
-    last.focus()
-  } else if (!e.shiftKey && active === last) {
-    e.preventDefault()
-    first.focus()
   }
 }
 
@@ -301,12 +257,28 @@ function activateModal() {
   lastFocused = document.activeElement as HTMLElement | null
   lockBodyScroll()
   nextTick(() => {
+    const nativeEl = nativeDialogRef.value
+    if (nativeEl && typeof nativeEl.showModal === 'function' && !nativeEl.open) {
+      try {
+        nativeEl.showModal()
+      } catch {
+        // Fallback when running in minimal DOM test environments.
+      }
+    }
     updateViewport()
     focusFirst()
   })
 }
 
 function deactivateModal() {
+  const nativeEl = nativeDialogRef.value
+  if (nativeEl && typeof nativeEl.close === 'function' && nativeEl.open) {
+    try {
+      nativeEl.close()
+    } catch {
+      // Ignore already-closed dialog.
+    }
+  }
   unlockBodyScroll()
   lastFocused?.focus?.({ preventScroll: true })
   lastFocused = null
@@ -329,10 +301,12 @@ watch(
   <ClientOnly>
     <Teleport to="body">
       <Transition name="sheet">
-        <div
+        <dialog
           v-if="isOpen"
-          class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-primary/40 dark:bg-black/60 sm:backdrop-blur-sm transition-[padding] duration-150 ease-out"
+          ref="nativeDialogRef"
+          class="native-modal fixed inset-0 z-50 m-0 max-w-none max-h-none w-full h-full bg-transparent p-0 sm:p-4 flex items-end sm:items-center justify-center transition-[padding] duration-150 ease-out"
           :style="{ paddingBottom: keyboardHeight > 0 ? `${keyboardHeight}px` : undefined }"
+          @cancel.prevent="handleClose"
           @click.self="closeOnBackdrop && handleClose()"
         >
           <div
@@ -387,13 +361,25 @@ watch(
               <slot name="footer" />
             </div>
           </div>
-        </div>
+        </dialog>
       </Transition>
     </Teleport>
   </ClientOnly>
 </template>
 
 <style scoped>
+.native-modal::backdrop {
+  background: rgb(var(--color-primary) / 0.4);
+}
+:global(.dark) .native-modal::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+@media (min-width: 640px) {
+  .native-modal::backdrop {
+    backdrop-filter: blur(4px);
+  }
+}
+
 /**
  * The open/close motion is a transition, never a keyframe: a gesture can grab
  * the sheet mid-flight and drag it back, and only a transition (or a spring)
