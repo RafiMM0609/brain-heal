@@ -1,7 +1,7 @@
 // NeuralFlow Service Worker - Static Asset Cache & Web Push Notifications
 
 const CACHE_PREFIX = 'neuralflow-static-'
-const CACHE_NAME = `${CACHE_PREFIX}v1`
+const CACHE_NAME = `${CACHE_PREFIX}v2`
 const PRECACHE_URLS = [
   '/manifest.json',
   '/icon-192.png',
