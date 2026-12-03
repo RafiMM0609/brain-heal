@@ -25,9 +25,13 @@ const errorMessage = defineModel<string>('errorMessage', { default: '' })
   <div class="w-full max-w-md bg-surface p-6 sm:p-8 rounded-2xl border border-surface-variant shadow-lg flex flex-col">
     <!-- Brand Header -->
     <div class="text-center mb-7">
-      <div class="w-14 h-14 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center mx-auto mb-3">
-        <Icon name="material-symbols:psychology" class="text-[32px]" aria-hidden="true" />
-      </div>
+      <img
+        src="/favicon.svg"
+        alt="NeuralFlow"
+        width="56"
+        height="56"
+        class="w-14 h-14 rounded-2xl mx-auto mb-3 shadow-sm"
+      />
       <h1 class="text-display-lg font-bold text-primary mb-1">NeuralFlow</h1>
       <p class="text-body-md text-on-surface-variant">{{ subtitle }}</p>
     </div>

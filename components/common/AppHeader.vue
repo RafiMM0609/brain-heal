@@ -110,9 +110,13 @@ onMounted(() => {
     <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2 md:gap-4">
       <!-- Brand + Compact Sync Indicator -->
       <NuxtLink to="/" class="order-1 flex items-center gap-2 min-w-0 shrink-0 group">
-        <div class="w-7 h-7 rounded-lg bg-primary text-on-primary flex items-center justify-center font-extrabold text-[11px] tracking-tight shrink-0 shadow-xs group-hover:bg-primary-container transition-colors">
-          NF
-        </div>
+        <img
+          src="/favicon.svg"
+          alt="NeuralFlow"
+          width="28"
+          height="28"
+          class="w-7 h-7 rounded-lg shrink-0 shadow-xs"
+        />
         <span class="text-sm font-bold text-primary tracking-tight truncate">NeuralFlow</span>
         <span
           class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[11px] font-semibold border transition-all"

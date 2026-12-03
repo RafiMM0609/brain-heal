@@ -1,20 +1,23 @@
 // NeuralFlow Service Worker - Static Asset Cache & Web Push Notifications
 
 const CACHE_PREFIX = 'neuralflow-static-'
-const CACHE_NAME = `${CACHE_PREFIX}v2`
+const CACHE_NAME = `${CACHE_PREFIX}v3`
 const PRECACHE_URLS = [
   '/manifest.json',
   '/icon-192.png',
   '/icon-512.png',
   '/apple-touch-icon.png',
-  '/favicon.svg'
+  '/favicon.svg',
+  '/favicon.ico',
+  '/favicon-32x32.png',
+  '/favicon-16x16.png'
 ]
 
 function isStaticAssetPath(pathname) {
   return (
     pathname.startsWith('/_nuxt/')
     || pathname === '/manifest.json'
-    || pathname === '/favicon.svg'
+    || pathname.startsWith('/favicon')
     || pathname === '/apple-touch-icon.png'
     || pathname.startsWith('/icon-')
   )
