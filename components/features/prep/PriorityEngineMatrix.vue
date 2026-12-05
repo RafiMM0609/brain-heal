@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useTaskStore } from '~/stores/useTaskStore'
 import { useFocusStore } from '~/stores/useFocusStore'
+import { useDistractionStore } from '~/stores/useDistractionStore'
 import { useToast } from '~/composables/useToast'
 import { useSwipeModal } from '~/composables/useSwipeModal'
 import { useTaskDetailModal } from '~/composables/useTaskDetailModal'
@@ -12,7 +13,7 @@ import TaskContextMenu from '~/components/ui/TaskContextMenu.vue'
 import TaskItemCard from '~/components/features/prep/TaskItemCard.vue'
 import TaskListSkeleton from '~/components/ui/TaskListSkeleton.vue'
 
-type FlowTab = 'today' | 'schedule' | 'inbox'
+type FlowTab = 'today' | 'schedule' | 'inbox' | 'done'
 
 interface FlowSection {
   key: QuadrantType
@@ -26,6 +27,7 @@ interface FlowSection {
 const router = useRouter()
 const taskStore = useTaskStore()
 const focusStore = useFocusStore()
+const distractionStore = useDistractionStore()
 const { showToast } = useToast()
 const { openSwipeModal } = useSwipeModal()
 const { openTaskDetail } = useTaskDetailModal()
@@ -55,12 +57,21 @@ const boardPopoverStyle = ref<Record<string, string>>({})
 const isTouchDevice = ref(false)
 
 const todayCount = computed(() => taskStore.doFirstTasks.length + taskStore.delegateTasks.length)
+const pendingDistractions = computed(() =>
+  distractionStore.distractions.filter(d => !d.convertedToTask)
+)
+const inboxTotalCount = computed(() => taskStore.rawInbox.length + pendingDistractions.value.length)
 
 const flowTabs = computed<Array<{ id: FlowTab; label: string; count: number }>>(() => [
   { id: 'today', label: 'Today', count: todayCount.value },
   { id: 'schedule', label: 'Schedule', count: taskStore.scheduleTasks.length },
-  { id: 'inbox', label: 'Inbox', count: taskStore.rawInbox.length }
+  { id: 'inbox', label: 'Inbox', count: inboxTotalCount.value },
+  { id: 'done', label: 'Done', count: taskStore.completedTasks.length }
 ])
+
+const showDailySummary = computed(() =>
+  taskStore.completedTasks.length > 0 || focusStore.todayFocusMinutes > 0
+)
 
 const quickAddTarget = computed<QuadrantType>(() => {
   if (activeTab.value === 'schedule') return 'schedule'
@@ -219,6 +230,21 @@ async function handleCompleteTask(task: TaskItem) {
   showToast('Task selesai!')
 }
 
+async function handleRestoreTask(task: TaskItem) {
+  await taskStore.toggleTaskComplete(task.id)
+  showToast('Task dikembalikan ke board')
+}
+
+async function handleConvertDistraction(id: string) {
+  await distractionStore.convertToTask(id)
+  showToast('Dipindahkan ke Raw Inbox')
+}
+
+async function handleDeleteDistraction(id: string) {
+  await distractionStore.deleteDistraction(id)
+  showToast('Distraction dihapus')
+}
+
 function startFocusOnTask(task: TaskItem) {
   focusStore.setFocusTask(task.id, task.title)
   router.push('/execute')
@@ -352,6 +378,31 @@ function handleContextComplete() {
       </div>
     </div>
 
+    <!-- Compact Daily Progress Strip -->
+    <div
+      v-if="showDailySummary"
+      class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-secondary/10 border border-secondary/20 text-xs"
+    >
+      <div class="flex items-center gap-2 text-on-surface font-medium flex-wrap">
+        <Icon name="material-symbols:check-circle" class="text-[15px] text-secondary shrink-0" aria-hidden="true" />
+        <span>
+          <strong class="font-bold">{{ taskStore.completedTasks.length }}</strong> selesai
+        </span>
+        <span v-if="focusStore.todayFocusMinutes > 0" class="text-outline">·</span>
+        <span v-if="focusStore.todayFocusMinutes > 0">
+          <strong class="font-bold">{{ focusStore.todayFocusMinutes }}m</strong> fokus hari ini
+        </span>
+      </div>
+      <button
+        v-if="activeTab !== 'done' && taskStore.completedTasks.length > 0"
+        type="button"
+        @click="activeTab = 'done'"
+        class="text-secondary font-semibold hover:underline shrink-0"
+      >
+        Lihat Done
+      </button>
+    </div>
+
     <!-- Segmented Flow Tabs + Swipe + Board Menu -->
     <div class="flex items-center justify-between gap-2 border-b border-surface-variant pb-2.5">
       <div class="flex items-center gap-1 overflow-x-auto" role="tablist" aria-label="Task buckets">
@@ -439,8 +490,102 @@ function handleContextComplete() {
       </div>
     </div>
 
+    <!-- Done Tab View -->
+    <div v-if="activeTab === 'done'" class="space-y-2">
+      <div class="flex items-center justify-between px-1 mb-1">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-secondary shrink-0" />
+          <h2 class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
+            Completed Tasks · {{ taskStore.completedTasks.length }}
+          </h2>
+        </div>
+      </div>
+
+      <div
+        v-for="task in taskStore.completedTasks"
+        :key="task.id"
+        class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-surface-container-low border border-surface-variant"
+      >
+        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+          <Icon name="material-symbols:check-circle" class="text-[18px] text-secondary shrink-0" aria-hidden="true" />
+          <span class="text-sm text-on-surface-variant line-through truncate">{{ task.title }}</span>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            @click="handleRestoreTask(task)"
+            class="px-2.5 py-1 rounded-lg text-xs font-semibold text-primary hover:bg-primary/10 transition-colors"
+            title="Kembalikan ke board"
+          >
+            Restore
+          </button>
+          <button
+            type="button"
+            @click="deleteTaskWithUndo(task.id)"
+            class="w-7 h-7 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-error hover:bg-error-container/20 transition-colors"
+            title="Hapus task"
+            aria-label="Hapus task"
+          >
+            <Icon name="material-symbols:delete-outline" class="text-[17px]" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      <div
+        v-if="taskStore.completedTasks.length === 0"
+        class="text-center text-outline text-xs py-6 border border-dashed border-surface-variant rounded-xl"
+      >
+        Belum ada task yang diselesaikan. Centang task di tab Today kalau sudah kelar!
+      </div>
+    </div>
+
     <!-- Active Flow Sections -->
-    <div class="space-y-5">
+    <div v-else class="space-y-5">
+      <!-- Parked Distractions (captured during focus sessions) -->
+      <section
+        v-if="activeTab === 'inbox' && pendingDistractions.length > 0"
+        class="rounded-xl p-3 bg-primary/5 border border-primary/20 space-y-2"
+      >
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <Icon name="material-symbols:psychology-alt" class="text-[16px] text-primary shrink-0" aria-hidden="true" />
+            <h2 class="text-[11px] font-bold uppercase tracking-wider text-primary">
+              Parked Distractions · {{ pendingDistractions.length }}
+            </h2>
+          </div>
+          <span class="text-[11px] text-on-surface-variant">Hasil dump saat fokus</span>
+        </div>
+
+        <div class="space-y-1.5">
+          <div
+            v-for="item in pendingDistractions"
+            :key="item.id"
+            class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-surface-bright border border-surface-variant"
+          >
+            <span class="text-sm text-on-surface break-words min-w-0 flex-1">{{ item.content }}</span>
+            <div class="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                @click="handleConvertDistraction(item.id)"
+                class="px-2 py-1 rounded-md text-xs font-semibold bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
+                title="Jadikan task di Inbox"
+              >
+                → Task
+              </button>
+              <button
+                type="button"
+                @click="handleDeleteDistraction(item.id)"
+                class="w-7 h-7 rounded-md flex items-center justify-center text-on-surface-variant hover:text-error hover:bg-error-container/20 transition-colors"
+                title="Buang distraction"
+                aria-label="Buang distraction"
+              >
+                <Icon name="material-symbols:close" class="text-[16px]" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section
         v-for="section in activeSections"
         :key="section.key"

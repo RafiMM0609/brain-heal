@@ -41,12 +41,55 @@ export const useFocusStore = defineStore('focus', () => {
 
   const energyPoints = ref<number>(0)
   const maxEnergyPoints = ref<number>(4)
+  const todayFocusMinutes = ref<number>(0)
+  const todaySessionsCount = ref<number>(0)
+
+  function getLocalDateKey(): string {
+    const now = new Date()
+    const y = now.getFullYear()
+    const m = String(now.getMonth() + 1).padStart(2, '0')
+    const d = String(now.getDate()).padStart(2, '0')
+    return `${y}-${m}-${d}`
+  }
+
+  function hydrateDailyFocus() {
+    if (!import.meta.client) return
+    try {
+      const raw = localStorage.getItem('brain_heal_daily_focus')
+      if (!raw) return
+      const parsed = JSON.parse(raw) as { date?: string; minutes?: number; sessions?: number }
+      if (parsed.date === getLocalDateKey()) {
+        todayFocusMinutes.value = Math.max(0, Number(parsed.minutes) || 0)
+        todaySessionsCount.value = Math.max(0, Number(parsed.sessions) || 0)
+      }
+    } catch {
+      // Ignore malformed localStorage data.
+    }
+  }
+
+  function recordCompletedFocusMinutes(minutes: number) {
+    const safeMinutes = Math.max(1, Math.round(minutes))
+    todayFocusMinutes.value += safeMinutes
+    todaySessionsCount.value += 1
+    if (import.meta.client) {
+      try {
+        localStorage.setItem('brain_heal_daily_focus', JSON.stringify({
+          date: getLocalDateKey(),
+          minutes: todayFocusMinutes.value,
+          sessions: todaySessionsCount.value
+        }))
+      } catch {
+        // Ignore storage write errors.
+      }
+    }
+  }
 
   if (import.meta.client) {
     const savedPoints = localStorage.getItem('brain_heal_energy_points')
     if (savedPoints !== null) {
       energyPoints.value = Math.min(4, Math.max(0, parseInt(savedPoints, 10) || 0))
     }
+    hydrateDailyFocus()
   }
 
   function addEnergyPoints(pts: number) {
@@ -319,6 +362,7 @@ export const useFocusStore = defineStore('focus', () => {
     if (isWorkSession) {
       const ptsToAdd = mode.value === 'work' ? 2 : 1
       addEnergyPoints(ptsToAdd)
+      recordCompletedFocusMinutes(durationSeconds.value / 60)
     }
 
     const notificationTitle = isWorkSession
@@ -406,6 +450,8 @@ export const useFocusStore = defineStore('focus', () => {
     isRecoveryRequired,
     energyPoints,
     maxEnergyPoints,
+    todayFocusMinutes,
+    todaySessionsCount,
     resetEnergyPoints,
     addEnergyPoints,
     fetchSession,

@@ -12,6 +12,7 @@ const isDragging = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
 const selectedPreviewImage = ref<string | null>(null)
 const copiedItemId = ref<string | null>(null)
+const isPasting = ref(false)
 
 onMounted(() => {
   shareStore.fetchItems()
@@ -48,6 +49,65 @@ function handleGlobalPaste(e: ClipboardEvent) {
       textInput.value = pastedText
       submitText()
     }
+  }
+}
+
+async function handleClipboardPaste() {
+  if (isPasting.value || shareStore.isUploading) return
+  if (typeof navigator === 'undefined' || !navigator.clipboard) {
+    showToast('Browser tidak mendukung baca clipboard otomatis. Gunakan Ctrl+V.', 'error')
+    return
+  }
+
+  isPasting.value = true
+  try {
+    // 1. Try reading rich clipboard items (supports images & text on Chrome / Safari iOS)
+    if (typeof navigator.clipboard.read === 'function') {
+      try {
+        const clipboardItems = await navigator.clipboard.read()
+        for (const clipItem of clipboardItems) {
+          const imageType = clipItem.types.find(t => t.startsWith('image/'))
+          if (imageType) {
+            const blob = await clipItem.getType(imageType)
+            const ext = imageType.split('/')[1] || 'png'
+            const file = new File([blob], `clipboard-${Date.now()}.${ext}`, { type: imageType })
+            await handleImageUpload(file)
+            return
+          }
+        }
+        for (const clipItem of clipboardItems) {
+          if (clipItem.types.includes('text/plain')) {
+            const blob = await clipItem.getType('text/plain')
+            const text = (await blob.text()).trim()
+            if (text) {
+              await shareStore.addTextItem(text)
+              showToast('Text pasted & shared')
+              return
+            }
+          }
+        }
+      } catch {
+        // Fall through to readText() when clipboard.read() is restricted or unsupported.
+      }
+    }
+
+    // 2. Fallback to plain text clipboard read
+    if (typeof navigator.clipboard.readText === 'function') {
+      const text = (await navigator.clipboard.readText()).trim()
+      if (text) {
+        await shareStore.addTextItem(text)
+        showToast('Text pasted & shared')
+        return
+      }
+      showToast('Clipboard kosong', 'error')
+      return
+    }
+
+    showToast('Izinkan akses clipboard di browser atau tekan Ctrl+V', 'error')
+  } catch {
+    showToast('Izin clipboard ditolak browser. Coba paste manual (Ctrl+V).', 'error')
+  } finally {
+    isPasting.value = false
   }
 }
 
@@ -153,7 +213,17 @@ function formatTimeAgo(isoString: string): string {
         </p>
       </div>
 
-      <div class="flex items-center gap-2 shrink-0">
+      <div class="flex items-center gap-2 shrink-0 flex-wrap">
+        <button
+          type="button"
+          @click="handleClipboardPaste"
+          :disabled="isPasting || shareStore.isUploading"
+          class="flex items-center gap-1.5 min-h-10 px-3.5 py-1.5 rounded-lg text-sm font-semibold bg-primary text-on-primary hover:bg-primary-container disabled:opacity-60 transition-colors shadow-xs"
+          title="Paste teks atau gambar langsung dari clipboard"
+        >
+          <Icon name="material-symbols:content-paste" class="text-[18px]" aria-hidden="true" />
+          <span>{{ isPasting ? 'Pasting...' : 'Paste' }}</span>
+        </button>
         <button
           v-if="shareStore.items.length > 0"
           @click="shareStore.clearAll()"
@@ -188,7 +258,15 @@ function formatTimeAgo(isoString: string): string {
               <Icon name="material-symbols:short-text" class="text-primary text-[20px]" />
               <span>Share text / link</span>
             </label>
-            <span class="text-xs text-on-surface-variant">or paste with Ctrl+V</span>
+            <button
+              type="button"
+              @click="handleClipboardPaste"
+              :disabled="isPasting || shareStore.isUploading"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-primary/10 text-primary hover:bg-primary/20 disabled:opacity-50 transition-colors"
+            >
+              <Icon name="material-symbols:content-paste" class="text-[14px]" aria-hidden="true" />
+              <span>Paste</span>
+            </button>
           </div>
           <textarea
             v-model="textInput"

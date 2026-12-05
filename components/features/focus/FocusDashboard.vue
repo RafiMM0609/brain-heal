@@ -261,6 +261,15 @@ function handleVolumeInput(event: Event) {
           </span>
         </div>
       </div>
+      <!-- Mobile Distraction Dump Trigger -->
+      <button
+        type="button"
+        @click="focusStore.toggleDistractionDump()"
+        class="md:hidden w-full max-w-sm inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-surface-bright border border-surface-variant text-xs font-semibold text-on-surface hover:border-primary/40 active:scale-[0.98] transition-all shadow-2xs"
+      >
+        <Icon name="material-symbols:add-circle-outline" class="text-[17px] text-primary" aria-hidden="true" />
+        <span>Distraction Dump</span>
+      </button>
     </div>
 
     <!-- Floating Distraction Dump Trigger (Desktop Only) -->
