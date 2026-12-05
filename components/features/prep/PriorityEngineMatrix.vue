@@ -62,11 +62,11 @@ const pendingDistractions = computed(() =>
 )
 const inboxTotalCount = computed(() => taskStore.rawInbox.length + pendingDistractions.value.length)
 
-const flowTabs = computed<Array<{ id: FlowTab; label: string; count: number }>>(() => [
-  { id: 'today', label: 'Today', count: todayCount.value },
-  { id: 'schedule', label: 'Schedule', count: taskStore.scheduleTasks.length },
-  { id: 'inbox', label: 'Inbox', count: inboxTotalCount.value },
-  { id: 'done', label: 'Done', count: taskStore.completedTasks.length }
+const flowTabs = computed<Array<{ id: FlowTab; label: string; icon: string; count: number }>>(() => [
+  { id: 'today', label: 'Today', icon: 'material-symbols:today', count: todayCount.value },
+  { id: 'schedule', label: 'Schedule', icon: 'material-symbols:schedule', count: taskStore.scheduleTasks.length },
+  { id: 'inbox', label: 'Inbox', icon: 'material-symbols:inbox', count: inboxTotalCount.value },
+  { id: 'done', label: 'Done', icon: 'material-symbols:task-alt', count: taskStore.completedTasks.length }
 ])
 
 const showDailySummary = computed(() =>
@@ -412,14 +412,21 @@ function handleContextComplete() {
           type="button"
           role="tab"
           :aria-selected="activeTab === tab.id"
+          :aria-label="`${tab.label} (${tab.count})`"
+          :title="tab.label"
           @click="activeTab = tab.id"
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap"
+          class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 min-h-9 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap"
           :class="activeTab === tab.id
-            ? 'bg-surface-container-high text-on-surface shadow-xs'
+            ? 'bg-surface-container-high text-primary shadow-xs'
             : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low'"
         >
-          <span>{{ tab.label }}</span>
-          <span class="px-1.5 py-0.5 rounded-full text-[11px] bg-surface-container text-on-surface-variant">
+          <Icon :name="tab.icon" class="text-[19px] shrink-0" aria-hidden="true" />
+          <span
+            class="px-1.5 py-0.5 rounded-full text-[11px] leading-none font-bold"
+            :class="activeTab === tab.id
+              ? 'bg-primary/15 text-primary'
+              : 'bg-surface-container text-on-surface-variant'"
+          >
             {{ tab.count }}
           </span>
         </button>
