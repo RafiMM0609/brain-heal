@@ -238,16 +238,6 @@ function formatTimeAgo(isoString: string): string {
 
       <div class="flex items-center gap-2 shrink-0 flex-wrap">
         <button
-          type="button"
-          @click="handleClipboardPaste"
-          :disabled="isPasting || shareStore.isUploading"
-          class="flex items-center gap-1.5 min-h-10 px-3.5 py-1.5 rounded-lg text-sm font-semibold bg-primary text-on-primary hover:bg-primary-container disabled:opacity-60 transition-colors shadow-xs"
-          title="Paste teks atau gambar langsung dari clipboard"
-        >
-          <Icon name="material-symbols:content-paste" class="text-[18px]" aria-hidden="true" />
-          <span>{{ isPasting ? 'Pasting...' : 'Paste' }}</span>
-        </button>
-        <button
           v-if="shareStore.items.length > 0"
           @click="shareStore.clearAll()"
           class="flex items-center gap-1.5 min-h-10 px-3 py-1.5 rounded-lg text-sm font-semibold text-error hover:bg-error/10 transition-colors border border-error/20"
@@ -268,6 +258,16 @@ function formatTimeAgo(isoString: string): string {
           />
           <span>Sync</span>
         </button>
+        <button
+          type="button"
+          @click="handleClipboardPaste"
+          :disabled="isPasting || shareStore.isUploading"
+          class="flex items-center gap-1.5 min-h-10 px-3.5 py-1.5 rounded-lg text-sm font-semibold bg-primary text-on-primary hover:bg-primary-container disabled:opacity-60 transition-colors shadow-xs"
+          title="Paste teks atau gambar langsung dari clipboard"
+        >
+          <Icon name="material-symbols:content-paste" class="text-[18px]" aria-hidden="true" />
+          <span>{{ isPasting ? 'Pasting...' : 'Paste' }}</span>
+        </button>
       </div>
     </div>
 
@@ -281,15 +281,6 @@ function formatTimeAgo(isoString: string): string {
               <Icon name="material-symbols:short-text" class="text-primary text-[20px]" />
               <span>Share text / link</span>
             </label>
-            <button
-              type="button"
-              @click="handleClipboardPaste"
-              :disabled="isPasting || shareStore.isUploading"
-              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-primary/10 text-primary hover:bg-primary/20 disabled:opacity-50 transition-colors"
-            >
-              <Icon name="material-symbols:content-paste" class="text-[14px]" aria-hidden="true" />
-              <span>Paste</span>
-            </button>
           </div>
           <textarea
             v-model="textInput"
