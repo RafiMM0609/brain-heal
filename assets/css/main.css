@@ -351,6 +351,26 @@
   border-width: 0;
 }
 
+/* Mobile Native Touch & Overscroll Polish */
+html,
+body {
+  overscroll-behavior-y: contain;
+}
+
+button,
+a,
+input,
+select,
+textarea,
+label {
+  -webkit-tap-highlight-color: transparent;
+}
+
+nav a,
+nav button {
+  -webkit-touch-callout: none;
+}
+
 /* Accessibility: Respect Reduced Motion Preferences */
 @media (prefers-reduced-motion: reduce) {
   *,

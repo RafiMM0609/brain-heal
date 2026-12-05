@@ -36,7 +36,7 @@ const isDismissing = ref(false)
 const SWIPE_START_SLOP = 8
 const SWIPE_RATIO = 0.35
 const SWIPE_MIN_PX = 90
-const SWIPE_VELOCITY = -0.45
+const SWIPE_VELOCITY = 0.45
 const SNAP_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
 
 const gesture = {
@@ -91,7 +91,7 @@ function onPointerMove(e: PointerEvent) {
       gesture.tracking = false
       return
     }
-    if (dx < -SWIPE_START_SLOP && Math.abs(dx) > Math.abs(dy)) {
+    if (Math.abs(dx) > SWIPE_START_SLOP && Math.abs(dx) > Math.abs(dy)) {
       gesture.lockedHorizontal = true
       isSwiping.value = true
       try {
@@ -111,8 +111,7 @@ function onPointerMove(e: PointerEvent) {
   gesture.lastX = e.clientX
   gesture.lastT = e.timeStamp
 
-  const clamped = Math.min(0, dx)
-  paintCard(clamped, 'none')
+  paintCard(dx, 'none')
 }
 
 function finishSwipe(e: PointerEvent, cancelled = false) {
@@ -136,16 +135,24 @@ function finishSwipe(e: PointerEvent, cancelled = false) {
   gesture.suppressClickUntil = Date.now() + 250
   isSwiping.value = false
 
-  const dx = Math.min(0, e.clientX - gesture.startX)
+  const dx = e.clientX - gesture.startX
   const threshold = Math.min(SWIPE_MIN_PX, gesture.cardWidth * SWIPE_RATIO)
   const shouldDelete =
-    !cancelled && (dx <= -threshold || (gesture.velocity <= SWIPE_VELOCITY && dx <= -36))
+    !cancelled && (dx <= -threshold || (gesture.velocity <= -SWIPE_VELOCITY && dx <= -36))
+  const shouldComplete =
+    !cancelled && (dx >= threshold || (gesture.velocity >= SWIPE_VELOCITY && dx >= 36))
 
   if (shouldDelete) {
     isDismissing.value = true
     paintCard(-gesture.cardWidth, `transform 180ms ${SNAP_EASE}`)
     setTimeout(() => {
       emit('delete', props.task.id)
+    }, 180)
+  } else if (shouldComplete) {
+    isDismissing.value = true
+    paintCard(gesture.cardWidth, `transform 180ms ${SNAP_EASE}`)
+    setTimeout(() => {
+      emit('complete', props.task)
     }, 180)
   } else {
     paintCard(0, `transform 180ms ${SNAP_EASE}`)
@@ -196,14 +203,25 @@ const textVariantClass = computed(() => {
   return 'font-medium text-on-surface'
 })
 
-const showSwipeBackdrop = computed(() => swipeOffsetX.value < -4 || isDismissing.value)
+const showDeleteBackdrop = computed(() => swipeOffsetX.value < -4)
+const showCompleteBackdrop = computed(() => swipeOffsetX.value > 4)
 </script>
 
 <template>
   <div class="relative overflow-hidden rounded-xl">
+    <!-- Swipe-Right Complete Reveal Layer -->
+    <div
+      v-show="showCompleteBackdrop"
+      class="absolute inset-0 bg-secondary text-on-secondary rounded-xl flex items-center justify-start px-4 gap-1.5 select-none pointer-events-none"
+      aria-hidden="true"
+    >
+      <Icon name="material-symbols:check-circle" class="text-[18px]" />
+      <span class="text-xs font-semibold">Selesai</span>
+    </div>
+
     <!-- Swipe-Left Delete Reveal Layer -->
     <div
-      v-show="showSwipeBackdrop"
+      v-show="showDeleteBackdrop"
       class="absolute inset-0 bg-error text-on-error rounded-xl flex items-center justify-end px-4 gap-1.5 select-none pointer-events-none"
       aria-hidden="true"
     >

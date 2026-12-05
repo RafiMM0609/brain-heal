@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { useAuthStore } from '~/stores/useAuthStore'
+import { useFocusStore } from '~/stores/useFocusStore'
 import { useDocumentPiP } from '~/composables/useDocumentPiP'
 import { useUpstashStatus } from '~/composables/useUpstashStatus'
 
 const authStore = useAuthStore()
+const focusStore = useFocusStore()
 const router = useRouter()
 const route = useRoute()
 const { pipWindow, isSupported, togglePiP } = useDocumentPiP()
@@ -39,6 +41,11 @@ function isLinkActive(path: string): boolean {
   if (path === '/') return route.path === '/'
   return route.path.startsWith(path)
 }
+
+const hasStickyFocusBar = computed(() =>
+  route.path !== '/execute'
+  && (focusStore.isRunning || focusStore.elapsedSeconds > 0 || Boolean(focusStore.activeTaskTitle))
+)
 
 function positionProfilePopover() {
   const trigger = profileTriggerRef.value
@@ -103,7 +110,7 @@ onMounted(() => {
 <template>
   <header
     class="bg-surface shadow-xs w-full px-3 sm:px-5 py-2 border-b border-surface-variant"
-    :class="route.path === '/execute' ? 'pt-safe' : 'md:pt-safe'"
+    :class="hasStickyFocusBar ? 'md:pt-safe' : 'pt-safe'"
   >
     <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2 md:gap-4">
       <!-- Brand + Compact Sync Indicator -->
@@ -131,10 +138,10 @@ onMounted(() => {
         </span>
       </NuxtLink>
 
-      <!-- Top Navigation Pill (Desktop inline center, Mobile full-width row 2) -->
+      <!-- Top Navigation Pill (Desktop only; mobile uses thumb-zone Bottom Tab Bar) -->
       <nav
         aria-label="Primary Navigation"
-        class="order-3 w-full md:order-2 md:w-auto grid grid-cols-4 md:inline-flex items-center gap-1 p-1 rounded-xl bg-surface-container-low border border-surface-variant"
+        class="hidden md:inline-flex md:order-2 items-center gap-1 p-1 rounded-xl bg-surface-container-low border border-surface-variant"
       >
         <NuxtLink
           v-for="item in navItems"

@@ -5,6 +5,11 @@ const focusStore = useFocusStore()
 const router = useRouter()
 const route = useRoute()
 
+const shouldShowBar = computed(() =>
+  route.path !== '/execute'
+  && (focusStore.isRunning || focusStore.elapsedSeconds > 0 || Boolean(focusStore.activeTaskTitle))
+)
+
 function toggleTimer() {
   if (focusStore.isRunning) {
     focusStore.pauseTimer()
@@ -20,7 +25,7 @@ function goToFocusPage() {
 
 <template>
   <div
-    v-if="route.path !== '/execute'"
+    v-if="shouldShowBar"
     role="region"
     aria-label="Focus anchor"
     class="bg-surface-bright border-b border-surface-variant px-3.5 py-1.5 pt-safe flex items-center justify-between shadow-xs md:hidden"
