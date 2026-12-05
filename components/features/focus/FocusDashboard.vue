@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { useFocusStore } from '~/stores/useFocusStore'
+import { useTaskStore } from '~/stores/useTaskStore'
 import { useDocumentPiP } from '~/composables/useDocumentPiP'
 import { useAmbientAudio, type AmbientPreset } from '~/composables/useAmbientAudio'
 
 const focusStore = useFocusStore()
+const taskStore = useTaskStore()
 const { pipWindow, isSupported, togglePiP } = useDocumentPiP()
 const {
   presets: ambientPresets,
@@ -48,6 +50,42 @@ const modeOptions = [
   { key: 'longBreak', label: 'Long', minutes: 15 }
 ] as const
 
+const taskPickerTriggerRef = ref<HTMLButtonElement | null>(null)
+const taskPickerPopoverRef = ref<HTMLElement | null>(null)
+const taskPickerStyle = ref<Record<string, string>>({})
+
+const quickSwitchTasks = computed(() => {
+  const priority = [...taskStore.doFirstTasks, ...taskStore.scheduleTasks]
+  return priority.slice(0, 8)
+})
+
+function onTaskPickerBeforeToggle(event: Event) {
+  const toggleEvent = event as ToggleEvent
+  if (toggleEvent.newState !== 'open') return
+  const trigger = taskPickerTriggerRef.value
+  if (!trigger || typeof window === 'undefined') return
+  const rect = trigger.getBoundingClientRect()
+  const width = Math.min(340, window.innerWidth - 24)
+  const left = Math.max(12, Math.min(window.innerWidth - width - 12, rect.left + rect.width / 2 - width / 2))
+  taskPickerStyle.value = {
+    top: `${Math.round(rect.bottom + 8)}px`,
+    left: `${Math.round(left)}px`,
+    width: `${Math.round(width)}px`,
+    right: 'auto',
+    bottom: 'auto'
+  }
+}
+
+function selectQuickTask(id: string, title: string) {
+  focusStore.setFocusTask(id, title)
+  const popoverEl = taskPickerPopoverRef.value as (HTMLElement & { hidePopover?: () => void }) | null
+  try {
+    popoverEl?.hidePopover?.()
+  } catch {
+    // Popover may already be closed.
+  }
+}
+
 function selectMode(mode: typeof modeOptions[number]['key'], minutes: number) {
   focusStore.setMode(mode, minutes)
 }
@@ -85,18 +123,58 @@ function handleVolumeInput(event: Event) {
         <span>Current focus</span>
       </div>
 
-      <h1 class="text-xl sm:text-2xl md:text-3xl font-extrabold text-on-surface leading-snug px-2 max-w-3xl mx-auto break-words">
-        {{ focusStore.activeTaskTitle || 'No task selected' }}
-      </h1>
+      <button
+        ref="taskPickerTriggerRef"
+        type="button"
+        popovertarget="execute-task-picker"
+        class="group inline-flex items-center justify-center gap-1.5 max-w-full px-3 py-1 rounded-xl hover:bg-surface-container-low transition-colors"
+        title="Ganti task fokus"
+      >
+        <h1 class="text-xl sm:text-2xl md:text-3xl font-extrabold text-on-surface leading-snug break-words">
+          {{ focusStore.activeTaskTitle || 'Pilih task fokus' }}
+        </h1>
+        <Icon name="material-symbols:expand-more" class="text-[22px] text-on-surface-variant group-hover:text-primary shrink-0" aria-hidden="true" />
+      </button>
 
-      <div v-if="!focusStore.activeTaskTitle" class="mt-2">
-        <NuxtLink
-          to="/"
-          class="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
-        >
-          <Icon name="material-symbols:add" class="text-[16px]" aria-hidden="true" />
-          <span>Pick a task from Prep</span>
-        </NuxtLink>
+      <!-- Native Popover Quick Task Switcher -->
+      <div
+        id="execute-task-picker"
+        ref="taskPickerPopoverRef"
+        popover="auto"
+        :style="taskPickerStyle"
+        @beforetoggle="onTaskPickerBeforeToggle"
+        class="m-0 fixed bg-surface-bright border border-surface-variant rounded-2xl shadow-2xl p-2 text-left text-on-surface"
+      >
+        <div class="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-on-surface-variant flex items-center justify-between">
+          <span>Pilih Task Cepat</span>
+          <NuxtLink to="/" class="text-primary hover:underline font-semibold normal-case">
+            Buka Prep
+          </NuxtLink>
+        </div>
+
+        <div v-if="quickSwitchTasks.length > 0" class="max-h-60 overflow-y-auto space-y-1">
+          <button
+            v-for="task in quickSwitchTasks"
+            :key="task.id"
+            type="button"
+            @click="selectQuickTask(task.id, task.title)"
+            class="w-full px-2.5 py-2 rounded-xl text-sm flex items-center justify-between gap-2 transition-colors text-left"
+            :class="focusStore.activeTaskId === task.id
+              ? 'bg-primary/10 text-primary font-semibold'
+              : 'text-on-surface hover:bg-surface-container-low'"
+          >
+            <span class="truncate flex-1">{{ task.title }}</span>
+            <span
+              class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded shrink-0"
+              :class="task.quadrant === 'do-first' ? 'bg-error/10 text-error' : 'bg-primary/10 text-primary'"
+            >
+              {{ task.quadrant === 'do-first' ? 'Do First' : 'Later' }}
+            </span>
+          </button>
+        </div>
+        <div v-else class="px-2.5 py-3 text-xs text-outline text-center">
+          Belum ada task di Do First / Schedule.
+        </div>
       </div>
     </div>
 
@@ -144,8 +222,32 @@ function handleVolumeInput(event: Event) {
         <div class="text-display-lg font-bold text-primary tracking-tight font-mono text-5xl sm:text-6xl md:text-7xl" role="timer" aria-live="off" :aria-label="`Time remaining ${focusStore.formattedTime}`">
           {{ focusStore.formattedTime }}
         </div>
-        <div class="text-sm font-semibold px-3 py-1 rounded-full text-on-surface-variant bg-surface-container-high/80 border border-surface-variant/50 inline-block mt-2 shadow-2xs">
-          {{ modeLabel }}
+        <div class="flex items-center gap-1.5 mt-2">
+          <button
+            v-if="!focusStore.isRunning"
+            type="button"
+            @click="focusStore.adjustDurationMinutes(-5)"
+            :disabled="focusStore.durationSeconds <= 5 * 60"
+            class="w-7 h-7 rounded-full bg-surface-container-high border border-surface-variant/70 text-xs font-bold text-on-surface-variant hover:text-primary hover:border-primary/40 disabled:opacity-35 flex items-center justify-center transition-colors"
+            title="Kurangi 5 menit"
+            aria-label="Kurangi 5 menit"
+          >
+            -5
+          </button>
+          <div class="text-sm font-semibold px-3 py-1 rounded-full text-on-surface-variant bg-surface-container-high/80 border border-surface-variant/50 inline-block shadow-2xs">
+            {{ modeLabel }}
+          </div>
+          <button
+            v-if="!focusStore.isRunning"
+            type="button"
+            @click="focusStore.adjustDurationMinutes(5)"
+            :disabled="focusStore.durationSeconds >= 90 * 60"
+            class="w-7 h-7 rounded-full bg-surface-container-high border border-surface-variant/70 text-xs font-bold text-on-surface-variant hover:text-primary hover:border-primary/40 disabled:opacity-35 flex items-center justify-center transition-colors"
+            title="Tambah 5 menit"
+            aria-label="Tambah 5 menit"
+          >
+            +5
+          </button>
         </div>
       </div>
     </div>

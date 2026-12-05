@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { useShareStore } from '~/stores/useShareStore'
+import { useTaskStore } from '~/stores/useTaskStore'
 import { copyTextToClipboard, copyImageToClipboard, downloadMedia } from '~/utils/clipboard'
 import { getErrorMessage } from '~/utils/error'
 import { useToast } from '~/composables/useToast'
 import type { ShareItem } from '~/types/share'
 
 const shareStore = useShareStore()
+const taskStore = useTaskStore()
 const { showToast } = useToast()
 const textInput = ref('')
 const isDragging = ref(false)
@@ -177,6 +179,27 @@ async function copyImageHandler(item: ShareItem) {
   setTimeout(() => {
     if (copiedItemId.value === item.id) copiedItemId.value = null
   }, 2000)
+}
+
+function extractUrl(text: string): string | null {
+  const match = text.trim().match(/https?:\/\/[^\s<>()]+/i)
+  if (!match) return null
+  try {
+    const parsed = new URL(match[0])
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString()
+    }
+  } catch {
+    // Ignore invalid URL strings.
+  }
+  return null
+}
+
+async function convertShareToTask(item: ShareItem) {
+  const title = item.content.trim().replace(/\s+/g, ' ').slice(0, 200)
+  if (!title) return
+  await taskStore.addTask(title, 'inbox')
+  showToast('Ditambahkan ke Raw Inbox')
 }
 
 function downloadImageHandler(item: ShareItem) {
@@ -420,8 +443,28 @@ function formatTimeAgo(isoString: string): string {
             <div class="bg-surface border border-outline-variant/60 rounded-xl p-3.5 text-sm font-mono text-on-surface whitespace-pre-wrap break-words max-h-60 overflow-y-auto select-text">
               {{ item.content }}
             </div>
-            <div class="flex justify-end">
+            <div class="flex items-center justify-end gap-2 flex-wrap">
+              <a
+                v-if="extractUrl(item.content)"
+                :href="extractUrl(item.content) || undefined"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="min-h-10 px-3 py-1.5 rounded-xl text-sm font-semibold bg-surface-container-high hover:bg-surface-container-highest text-on-surface border border-outline-variant transition-all flex items-center gap-1.5 shadow-2xs"
+              >
+                <Icon name="material-symbols:open-in-new" class="text-[16px]" aria-hidden="true" />
+                <span>Open</span>
+              </a>
               <button
+                type="button"
+                @click="convertShareToTask(item)"
+                class="min-h-10 px-3 py-1.5 rounded-xl text-sm font-semibold bg-secondary/15 text-secondary hover:bg-secondary/25 transition-all flex items-center gap-1.5"
+                title="Jadikan task di Raw Inbox"
+              >
+                <Icon name="material-symbols:add-task" class="text-[16px]" aria-hidden="true" />
+                <span>→ Task</span>
+              </button>
+              <button
+                type="button"
                 @click="copyTextHandler(item)"
                 class="min-h-10 px-3 py-1.5 rounded-xl text-sm font-semibold transition-all flex items-center gap-1.5 shadow-xs"
                 :class="

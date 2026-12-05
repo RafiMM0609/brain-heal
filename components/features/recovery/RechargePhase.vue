@@ -1,10 +1,17 @@
 <script setup lang="ts">
 import AppModal from '~/components/ui/AppModal.vue'
 import { useFocusStore } from '~/stores/useFocusStore'
+import { useAudioNotification } from '~/composables/useAudioNotification'
 
 const focusStore = useFocusStore()
-const secondsRemaining = ref(5 * 60) // 5 minutes default
-const isTimerRunning = ref(true)
+const router = useRouter()
+const { playCompletionChime } = useAudioNotification()
+
+const durationPresets = [5, 10, 15] as const
+const selectedMinutes = ref<number>(5)
+const secondsRemaining = ref(5 * 60)
+const isTimerRunning = ref(false)
+const targetEndMs = ref<number | null>(null)
 let timer: ReturnType<typeof setInterval> | null = null
 
 const activeModal = ref<'breathing' | 'hydrate' | 'stretch' | null>(null)
@@ -13,39 +20,111 @@ const breathingPhase = ref<'Inhale' | 'Hold' | 'Exhale' | 'Hold (Out)'>('Inhale'
 const breathingSeconds = ref(4)
 let breathingInterval: ReturnType<typeof setInterval> | null = null
 
+const HYDRATION_STORAGE_KEY = 'brain_heal_daily_hydration'
+
+function getLocalDateKey(): string {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+}
+
+function hydrateWaterCount() {
+  if (typeof window === 'undefined') return
+  try {
+    const raw = localStorage.getItem(HYDRATION_STORAGE_KEY)
+    if (!raw) return
+    const parsed = JSON.parse(raw) as { date?: string; glasses?: number }
+    if (parsed.date === getLocalDateKey()) {
+      hydrationGlasses.value = Math.max(0, Number(parsed.glasses) || 0)
+    }
+  } catch {
+    // Ignore malformed storage.
+  }
+}
+
+function addWaterGlass() {
+  hydrationGlasses.value += 1
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(HYDRATION_STORAGE_KEY, JSON.stringify({
+        date: getLocalDateKey(),
+        glasses: hydrationGlasses.value
+      }))
+    } catch {
+      // Ignore storage errors.
+    }
+  }
+}
+
 const formattedTime = computed(() => {
   const m = Math.floor(secondsRemaining.value / 60)
   const s = secondsRemaining.value % 60
   return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`
 })
 
+function syncFromWallClock() {
+  if (!isTimerRunning.value || targetEndMs.value === null) return
+  const remaining = Math.max(0, Math.ceil((targetEndMs.value - Date.now()) / 1000))
+  secondsRemaining.value = remaining
+  if (remaining <= 0) {
+    pauseRecoveryTimer()
+    playCompletionChime()
+  }
+}
+
+function startRecoveryTimer() {
+  if (secondsRemaining.value <= 0) {
+    secondsRemaining.value = selectedMinutes.value * 60
+  }
+  targetEndMs.value = Date.now() + secondsRemaining.value * 1000
+  isTimerRunning.value = true
+  if (timer) clearInterval(timer)
+  timer = setInterval(syncFromWallClock, 500)
+  syncFromWallClock()
+}
+
+function pauseRecoveryTimer() {
+  if (timer) {
+    clearInterval(timer)
+    timer = null
+  }
+  isTimerRunning.value = false
+  targetEndMs.value = null
+}
+
+function resetRecoveryTimer() {
+  pauseRecoveryTimer()
+  secondsRemaining.value = selectedMinutes.value * 60
+}
+
+function selectRecoveryDuration(minutes: number) {
+  selectedMinutes.value = minutes
+  pauseRecoveryTimer()
+  secondsRemaining.value = minutes * 60
+}
+
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible') {
+    syncFromWallClock()
+  }
+}
+
 onMounted(() => {
   focusStore.resetEnergyPoints()
-  startRecoveryTimer()
+  hydrateWaterCount()
+  document.addEventListener('visibilitychange', handleVisibilityChange)
 })
 
 onUnmounted(() => {
   if (timer) clearInterval(timer)
   if (breathingInterval) clearInterval(breathingInterval)
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
 })
-
-function startRecoveryTimer() {
-  if (timer) clearInterval(timer)
-  timer = setInterval(() => {
-    if (secondsRemaining.value > 0) {
-      secondsRemaining.value--
-    } else {
-      if (timer) clearInterval(timer)
-      isTimerRunning.value = false
-    }
-  }, 1000)
-}
 
 function openBreathingGuide() {
   activeModal.value = 'breathing'
   breathingPhase.value = 'Inhale'
   breathingSeconds.value = 4
-  
+
   if (breathingInterval) clearInterval(breathingInterval)
   breathingInterval = setInterval(() => {
     if (breathingSeconds.value > 1) {
@@ -61,11 +140,10 @@ function openBreathingGuide() {
 }
 
 function endBreakEarly() {
+  pauseRecoveryTimer()
   focusStore.resetEnergyPoints()
-  const router = useRouter()
   router.push('/')
 }
-
 </script>
 
 <template>
@@ -87,14 +165,52 @@ function endBreakEarly() {
       </header>
 
       <!-- Timer Section -->
-      <section class="mb-10 relative">
-        <div class="w-64 h-64 md:w-72 md:h-72 rounded-full border-4 border-surface-container-highest flex flex-col items-center justify-center relative bg-surface shadow-md">
+      <section class="mb-8 relative flex flex-col items-center gap-4">
+        <!-- Duration Presets -->
+        <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-surface-container-low border border-surface-variant" role="group" aria-label="Recovery duration">
+          <button
+            v-for="mins in durationPresets"
+            :key="mins"
+            type="button"
+            @click="selectRecoveryDuration(mins)"
+            :aria-pressed="selectedMinutes === mins"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors"
+            :class="selectedMinutes === mins
+              ? 'bg-secondary text-on-secondary shadow-2xs'
+              : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high'"
+          >
+            {{ mins }}m
+          </button>
+        </div>
+
+        <div class="w-60 h-60 md:w-68 md:h-68 rounded-full border-4 border-surface-container-highest flex flex-col items-center justify-center relative bg-surface shadow-md">
           <div class="font-mono text-display-lg font-bold text-primary z-10 text-5xl">
             {{ formattedTime }}
           </div>
           <div class="text-label-md text-on-surface-variant uppercase tracking-widest mt-2 z-10 font-semibold">
-            {{ isTimerRunning ? 'Recovery Remaining' : 'Recharge Complete' }}
+            {{ isTimerRunning ? 'Recovery Remaining' : (secondsRemaining === 0 ? 'Recharge Complete' : 'Ready to Recharge') }}
           </div>
+        </div>
+
+        <!-- Start / Pause & Reset Controls -->
+        <div class="flex items-center gap-2.5">
+          <button
+            type="button"
+            @click="isTimerRunning ? pauseRecoveryTimer() : startRecoveryTimer()"
+            class="min-h-11 px-5 py-2 rounded-full bg-secondary text-on-secondary font-bold text-sm shadow-sm hover:opacity-90 active:scale-95 transition-all inline-flex items-center gap-1.5"
+          >
+            <Icon :name="isTimerRunning ? 'material-symbols:pause' : 'material-symbols:play-arrow'" class="text-[20px]" aria-hidden="true" />
+            <span>{{ isTimerRunning ? 'Pause' : 'Start Break' }}</span>
+          </button>
+          <button
+            type="button"
+            @click="resetRecoveryTimer"
+            class="min-h-11 px-4 py-2 rounded-full border border-surface-variant bg-surface-bright text-on-surface-variant hover:text-primary hover:border-primary/40 font-semibold text-sm active:scale-95 transition-all inline-flex items-center gap-1"
+            aria-label="Reset recovery timer"
+          >
+            <Icon name="material-symbols:refresh" class="text-[18px]" aria-hidden="true" />
+            <span>Reset</span>
+          </button>
         </div>
       </section>
 
@@ -190,7 +306,7 @@ function endBreakEarly() {
         <h3 class="text-xl font-bold text-primary">Logged Today: {{ hydrationGlasses }} Glasses ({{ hydrationGlasses * 250 }} ml)</h3>
         <div class="flex justify-center gap-4">
           <button
-            @click="hydrationGlasses++"
+            @click="addWaterGlass"
             class="px-6 py-3 bg-primary text-on-primary rounded-lg font-semibold hover:bg-primary-container transition-colors"
           >
             + Add Glass (250ml)

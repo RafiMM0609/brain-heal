@@ -419,6 +419,16 @@ export const useFocusStore = defineStore('focus', () => {
     syncSession()
   }
 
+  function adjustDurationMinutes(deltaMinutes: number) {
+    if (isRunning.value) return
+    lastLocalActionTimestamp.value = Date.now()
+    const currentMinutes = Math.round(durationSeconds.value / 60)
+    const nextMinutes = Math.min(90, Math.max(5, currentMinutes + deltaMinutes))
+    durationSeconds.value = nextMinutes * 60
+    elapsedSeconds.value = 0
+    syncSession()
+  }
+
   if (import.meta.client) {
     const path = window.location.pathname
     if (path !== '/login' && path !== '/register') {
@@ -465,6 +475,7 @@ export const useFocusStore = defineStore('focus', () => {
     toggleDistractionDump,
     openMentalClosure,
     closeMentalClosure,
-    setMode
+    setMode,
+    adjustDurationMinutes
   }
 })
