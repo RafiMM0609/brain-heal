@@ -2,7 +2,6 @@
 import { useAuthStore } from '~/stores/useAuthStore'
 import { useDocumentPiP } from '~/composables/useDocumentPiP'
 import { useUpstashStatus } from '~/composables/useUpstashStatus'
-import { useCatCompanion } from '~/composables/useCatCompanion'
 
 const authStore = useAuthStore()
 const router = useRouter()
@@ -15,7 +14,6 @@ const {
   isPermissionGranted
 } = useAudioNotification()
 const { isConnected: isRedisConnected, latency: redisLatency } = useUpstashStatus()
-const { settings: companionSettings } = useCatCompanion()
 const { isDark, toggle: toggleColorMode } = useColorMode()
 
 const isProfileMenuOpen = ref(false)
@@ -164,23 +162,6 @@ onMounted(() => {
           aria-label="Open floating focus window (Picture-in-Picture)"
         >
           <Icon name="material-symbols:picture-in-picture-alt" class="text-[18px]" aria-hidden="true" />
-        </button>
-
-        <!-- Focus Cat Companion Quick Trigger -->
-        <button
-          @click="companionSettings.enabled = !companionSettings.enabled"
-          class="p-1.5 min-h-9 min-w-9 text-on-surface-variant hover:bg-surface-container-low hover:text-primary rounded-lg transition-colors flex items-center justify-center relative"
-          :class="{ 'bg-primary/10 text-primary': companionSettings.enabled }"
-          :title="companionSettings.enabled ? `Focus companion (${companionSettings.name}) active` : 'Enable focus companion'"
-          :aria-pressed="companionSettings.enabled"
-          aria-label="Toggle focus companion"
-        >
-          <Icon name="material-symbols:pets" class="text-[18px]" aria-hidden="true" />
-          <span
-            v-if="companionSettings.enabled"
-            class="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-status-online ring-1 ring-surface"
-            aria-hidden="true"
-          />
         </button>
 
         <!-- Colour scheme toggle -->

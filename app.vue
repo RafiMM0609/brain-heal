@@ -1,22 +1,16 @@
 <script setup lang="ts">
-import { defineAsyncComponent, watch } from 'vue'
+import { watch } from 'vue'
 import { useFocusStore } from '~/stores/useFocusStore'
 import { useTaskStore } from '~/stores/useTaskStore'
-import { useCatCompanion } from '~/composables/useCatCompanion'
 import { useDeviceIntegrations } from '~/composables/useDeviceIntegrations'
 import { useAmbientAudio } from '~/composables/useAmbientAudio'
 import AppToast from '~/components/ui/AppToast.vue'
 import AppTaskDetailModal from '~/components/ui/AppTaskDetailModal.vue'
 import MobilePrioritySwipeModal from '~/components/features/prep/MobilePrioritySwipeModal.vue'
 
-const FocusCatCompanion = defineAsyncComponent(
-  () => import('~/components/features/companion/FocusCatCompanion.vue')
-)
-
 const route = useRoute()
 const focusStore = useFocusStore()
 const taskStore = useTaskStore()
-const { settings: companionSettings } = useCatCompanion()
 const { acquireWakeLock, releaseWakeLock, syncAppBadge } = useDeviceIntegrations()
 const {
   selectedPreset: ambientPreset,
@@ -138,5 +132,4 @@ useHead({
   <AppToast />
   <AppTaskDetailModal />
   <MobilePrioritySwipeModal />
-  <FocusCatCompanion v-if="companionSettings.enabled && !isAuthRoute" />
 </template>
