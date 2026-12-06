@@ -126,6 +126,7 @@ useHead({
 </script>
 
 <template>
+  <NuxtLoadingIndicator color="rgb(var(--color-primary))" :height="2" :throttle="150" />
   <NuxtLayout>
     <NuxtPage />
   </NuxtLayout>

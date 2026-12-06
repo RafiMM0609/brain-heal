@@ -372,9 +372,29 @@ function formatTimeAgo(isoString: string): string {
         <span class="text-xs text-on-surface-variant">Synced in real time</span>
       </div>
 
+      <!-- Initial Loading Skeleton -->
+      <div
+        v-if="shareStore.isLoading && shareStore.items.length === 0"
+        class="space-y-3"
+        aria-busy="true"
+        aria-label="Loading shared history"
+      >
+        <div
+          v-for="n in 3"
+          :key="n"
+          class="bg-surface-container-low border border-outline-variant rounded-2xl p-4 space-y-3 animate-pulse"
+        >
+          <div class="flex items-center gap-2">
+            <div class="h-5 w-14 rounded-md bg-surface-container-high" />
+            <div class="h-4 w-24 rounded bg-surface-container-high" />
+          </div>
+          <div class="h-14 w-full rounded-xl bg-surface-container" />
+        </div>
+      </div>
+
       <!-- Empty State -->
       <div
-        v-if="!shareStore.isLoading && shareStore.items.length === 0"
+        v-else-if="!shareStore.isLoading && shareStore.items.length === 0"
         class="bg-surface-container-low border border-outline-variant rounded-2xl p-8 text-center"
       >
         <div class="w-12 h-12 mx-auto rounded-full bg-surface-container-high text-on-surface-variant flex items-center justify-center mb-3">

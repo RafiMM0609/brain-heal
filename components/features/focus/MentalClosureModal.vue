@@ -27,26 +27,27 @@ watch(() => focusStore.isMentalClosureOpen, (val) => {
   }
 })
 
-async function finalizeClosure(action: 'nextTask' | 'break' | 'matrix' | 'done') {
+function finalizeClosure(action: 'nextTask' | 'break' | 'matrix' | 'done') {
+  if (isSubmitting.value) return
   isSubmitting.value = true
 
   const activeId = focusStore.closureTaskData?.id || focusStore.activeTaskId
+  const note = offloadNote.value.trim()
+  const titleSnapshot = taskTitle.value
 
-  // 1. Mark task completed in task store if active task exists
+  // 1. Optimistically update tasks & offload note without blocking UI navigation
   if (activeId) {
-    await taskStore.toggleTaskComplete(activeId)
+    taskStore.toggleTaskComplete(activeId).catch(() => {})
+  }
+  if (note) {
+    taskStore.addTask(`[From ${titleSnapshot}] ${note}`, 'inbox').catch(() => {})
   }
 
-  // 2. Save offload note to Raw Inbox if provided (Zeigarnik loop offload)
-  if (offloadNote.value.trim()) {
-    await taskStore.addTask(`[From ${taskTitle.value}] ${offloadNote.value.trim()}`, 'inbox')
-  }
-
-  // 3. Clear active focus task in focus store
+  // 2. Clear active focus task in focus store
   focusStore.activeTaskId = null
   focusStore.activeTaskTitle = ''
 
-  // 4. Handle navigation & action
+  // 3. Close modal & navigate immediately
   focusStore.closeMentalClosure()
   isSubmitting.value = false
 
