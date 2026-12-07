@@ -1,16 +1,25 @@
 <script setup lang="ts">
-import { watch } from 'vue'
+import { defineAsyncComponent, watch } from 'vue'
 import { useFocusStore } from '~/stores/useFocusStore'
 import { useTaskStore } from '~/stores/useTaskStore'
 import { useDeviceIntegrations } from '~/composables/useDeviceIntegrations'
 import { useAmbientAudio } from '~/composables/useAmbientAudio'
+import { useTaskDetailModal } from '~/composables/useTaskDetailModal'
+import { useSwipeModal } from '~/composables/useSwipeModal'
 import AppToast from '~/components/ui/AppToast.vue'
-import AppTaskDetailModal from '~/components/ui/AppTaskDetailModal.vue'
-import MobilePrioritySwipeModal from '~/components/features/prep/MobilePrioritySwipeModal.vue'
+
+const AppTaskDetailModal = defineAsyncComponent(
+  () => import('~/components/ui/AppTaskDetailModal.vue')
+)
+const MobilePrioritySwipeModal = defineAsyncComponent(
+  () => import('~/components/features/prep/MobilePrioritySwipeModal.vue')
+)
 
 const route = useRoute()
 const focusStore = useFocusStore()
 const taskStore = useTaskStore()
+const { isModalOpen: isTaskDetailOpen } = useTaskDetailModal()
+const { isSwipeModalOpen } = useSwipeModal()
 const { acquireWakeLock, releaseWakeLock, syncAppBadge } = useDeviceIntegrations()
 const {
   selectedPreset: ambientPreset,
@@ -131,6 +140,6 @@ useHead({
     <NuxtPage />
   </NuxtLayout>
   <AppToast />
-  <AppTaskDetailModal />
-  <MobilePrioritySwipeModal />
+  <AppTaskDetailModal v-if="isTaskDetailOpen" />
+  <MobilePrioritySwipeModal v-if="isSwipeModalOpen" />
 </template>

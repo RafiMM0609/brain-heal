@@ -102,7 +102,14 @@ async function handleTestPush() {
 
 onMounted(() => {
   if (isPermissionGranted.value) {
-    setupWebPush().catch(() => {})
+    const syncPush = () => {
+      setupWebPush().catch(() => {})
+    }
+    if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+      window.requestIdleCallback(syncPush, { timeout: 2500 })
+    } else {
+      setTimeout(syncPush, 1500)
+    }
   }
 })
 </script>

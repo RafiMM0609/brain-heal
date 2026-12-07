@@ -2,17 +2,41 @@ import { defineStore } from 'pinia'
 import type { DistractionItem } from '~/types/focus'
 import { useTaskStore } from '~/stores/useTaskStore'
 
+const DISTRACTIONS_CACHE_KEY = 'neuralflow_distractions_cache_v1'
+
 export const useDistractionStore = defineStore('distractions', () => {
   const { apiFetch } = useApi()
   const distractions = ref<DistractionItem[]>([])
   const isLoading = ref(false)
 
+  function readCachedDistractions(): DistractionItem[] | null {
+    if (!import.meta.client) return null
+    try {
+      const raw = localStorage.getItem(DISTRACTIONS_CACHE_KEY)
+      if (!raw) return null
+      const parsed = JSON.parse(raw)
+      return Array.isArray(parsed) ? parsed : null
+    } catch {
+      return null
+    }
+  }
+
+  function writeCachedDistractions(list: DistractionItem[]) {
+    if (!import.meta.client) return
+    try {
+      localStorage.setItem(DISTRACTIONS_CACHE_KEY, JSON.stringify(list))
+    } catch {
+      // Ignore storage errors.
+    }
+  }
+
   async function fetchDistractions() {
     try {
-      isLoading.value = true
+      isLoading.value = distractions.value.length === 0
       const res = await apiFetch<{ distractions: DistractionItem[] }>('/api/distractions')
       if (res && Array.isArray(res.distractions)) {
         distractions.value = res.distractions
+        writeCachedDistractions(res.distractions)
       }
     } catch (err) {
       console.error('[DistractionStore] Failed to fetch distractions:', err)
@@ -33,6 +57,7 @@ export const useDistractionStore = defineStore('distractions', () => {
     }
 
     distractions.value.unshift(item)
+    writeCachedDistractions(distractions.value)
 
     try {
       const res = await apiFetch<{ distraction: DistractionItem; distractions: DistractionItem[] }>('/api/distractions', {
@@ -41,6 +66,7 @@ export const useDistractionStore = defineStore('distractions', () => {
       })
       if (res && res.distractions) {
         distractions.value = res.distractions
+        writeCachedDistractions(res.distractions)
       }
       return res?.distraction || item
     } catch (err) {
@@ -55,6 +81,7 @@ export const useDistractionStore = defineStore('distractions', () => {
       const taskStore = useTaskStore()
       await taskStore.addTask(item.content, 'inbox')
       item.convertedToTask = true
+      writeCachedDistractions(distractions.value)
 
       try {
         await apiFetch(`/api/distractions/${id}`, {
@@ -69,6 +96,7 @@ export const useDistractionStore = defineStore('distractions', () => {
 
   async function clearAllDistractions() {
     distractions.value = []
+    writeCachedDistractions([])
     try {
       await apiFetch('/api/distractions', { method: 'DELETE' })
     } catch (err) {
@@ -78,15 +106,23 @@ export const useDistractionStore = defineStore('distractions', () => {
 
   async function deleteDistraction(id: string) {
     distractions.value = distractions.value.filter(d => d.id !== id)
+    writeCachedDistractions(distractions.value)
     try {
       await apiFetch(`/api/distractions/${id}`, { method: 'DELETE' })
     } catch (err) {
-      console.error(`[DistractionStore] Failed to delete distraction ${id}:`, err)
+      console.error('[DistractionStore] Failed to delete distraction:', err)
     }
   }
 
   if (import.meta.client) {
-    fetchDistractions()
+    const path = window.location.pathname
+    if (path !== '/login' && path !== '/register') {
+      const cached = readCachedDistractions()
+      if (cached && cached.length > 0) {
+        distractions.value = cached
+      }
+      fetchDistractions()
+    }
   }
 
   return {

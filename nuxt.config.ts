@@ -27,18 +27,8 @@ export default defineNuxtConfig({
     '@nuxt/eslint',
     '@pinia/nuxt',
     '@nuxtjs/tailwindcss',
-    '@nuxt/icon',
-    '@nuxtjs/google-fonts'
+    '@nuxt/icon'
   ],
-
-  googleFonts: {
-    families: {
-      Inter: [400, 500, 600, 700]
-    },
-    display: 'swap',
-    download: true,
-    inject: true
-  },
 
   components: [
     {

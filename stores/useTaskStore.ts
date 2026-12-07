@@ -3,17 +3,34 @@ import { ref, computed } from 'vue'
 import { useApi } from '~/composables/useApi'
 import type { TaskItem, QuadrantType } from '~/types/task'
 
+const TASKS_CACHE_KEY = 'neuralflow_tasks_cache_v1'
+
 export const useTaskStore = defineStore('tasks', () => {
   const { apiFetch } = useApi()
-  /**
-   * Audit F-03: the store used to be seeded with five demo tasks that were
-   * never persisted anywhere. On a slow/failed fetch (or before signing in)
-   * the UI showed them as if they were the user's real data. The list now
-   * starts empty and the UI renders a proper empty state instead.
-   */
   const tasks = ref<TaskItem[]>([])
 
   const isLoading = ref(false)
+
+  function readCachedTasks(): TaskItem[] | null {
+    if (!import.meta.client) return null
+    try {
+      const raw = localStorage.getItem(TASKS_CACHE_KEY)
+      if (!raw) return null
+      const parsed = JSON.parse(raw)
+      return Array.isArray(parsed) ? parsed : null
+    } catch {
+      return null
+    }
+  }
+
+  function writeCachedTasks(list: TaskItem[]) {
+    if (!import.meta.client) return
+    try {
+      localStorage.setItem(TASKS_CACHE_KEY, JSON.stringify(list))
+    } catch {
+      // Ignore storage quota/private mode errors.
+    }
+  }
 
   // Getters
   const rawInbox = computed(() => tasks.value.filter(t => t.quadrant === 'inbox' && !t.completed))
@@ -26,10 +43,11 @@ export const useTaskStore = defineStore('tasks', () => {
   // Actions
   async function fetchTasks() {
     try {
-      isLoading.value = true
+      isLoading.value = tasks.value.length === 0
       const res = await apiFetch<{ tasks: TaskItem[] }>('/api/tasks')
       if (res && Array.isArray(res.tasks)) {
         tasks.value = res.tasks
+        writeCachedTasks(res.tasks)
       }
     } catch (err) {
       console.error('[TaskStore] Failed to fetch tasks:', err)
@@ -51,6 +69,7 @@ export const useTaskStore = defineStore('tasks', () => {
     }
 
     tasks.value.unshift(tempTask)
+    writeCachedTasks(tasks.value)
 
     try {
       const res = await apiFetch<{ task: TaskItem; tasks: TaskItem[] }>('/api/tasks', {
@@ -59,6 +78,7 @@ export const useTaskStore = defineStore('tasks', () => {
       })
       if (res && res.tasks) {
         tasks.value = res.tasks
+        writeCachedTasks(res.tasks)
       }
       return res?.task || tempTask
     } catch (err) {
@@ -71,6 +91,7 @@ export const useTaskStore = defineStore('tasks', () => {
     const task = tasks.value.find(t => t.id === taskId)
     if (task) {
       task.quadrant = targetQuadrant
+      writeCachedTasks(tasks.value)
     }
 
     try {
@@ -87,6 +108,7 @@ export const useTaskStore = defineStore('tasks', () => {
     const task = tasks.value.find(t => t.id === taskId)
     if (task) {
       task.completed = !task.completed
+      writeCachedTasks(tasks.value)
       try {
         await apiFetch(`/api/tasks/${taskId}`, {
           method: 'PATCH',
@@ -110,6 +132,7 @@ export const useTaskStore = defineStore('tasks', () => {
     const removed = index !== -1 ? tasks.value[index] : undefined
     if (index !== -1) {
       tasks.value.splice(index, 1)
+      writeCachedTasks(tasks.value)
     }
 
     try {
@@ -150,6 +173,7 @@ export const useTaskStore = defineStore('tasks', () => {
       const res = await apiFetch<{ success: boolean; tasks: TaskItem[] }>('/api/tasks', { method: 'DELETE' })
       // Trust the server list rather than assuming the delete worked.
       tasks.value = Array.isArray(res?.tasks) ? res.tasks : []
+      writeCachedTasks(tasks.value)
     } catch (err) {
       console.error('[TaskStore] Failed to clear tasks:', err)
     }
@@ -166,10 +190,14 @@ export const useTaskStore = defineStore('tasks', () => {
     }
   }
 
-  // Fetch tasks when running in client context (skip auth pages to avoid 401 noise)
+  // Hydrate cached tasks at 0ms (Stale-While-Revalidate) then revalidate from server
   if (import.meta.client) {
     const path = window.location.pathname
     if (path !== '/login' && path !== '/register') {
+      const cached = readCachedTasks()
+      if (cached && cached.length > 0) {
+        tasks.value = cached
+      }
       fetchTasks()
     }
   }

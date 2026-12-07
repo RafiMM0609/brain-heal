@@ -1,18 +1,31 @@
 <script setup lang="ts">
+import { defineAsyncComponent } from 'vue'
 import AppHeader from '~/components/common/AppHeader.vue'
-import DistractionDumpModal from '~/components/features/focus/DistractionDumpModal.vue'
-import MentalClosureModal from '~/components/features/focus/MentalClosureModal.vue'
 import StickyFocusHeader from '~/components/common/StickyFocusHeader.vue'
 import { useFocusStore } from '~/stores/useFocusStore'
 import { useTaskStore } from '~/stores/useTaskStore'
 import { useDistractionStore } from '~/stores/useDistractionStore'
 import { useShareStore } from '~/stores/useShareStore'
 
+const DistractionDumpModal = defineAsyncComponent(
+  () => import('~/components/features/focus/DistractionDumpModal.vue')
+)
+const MentalClosureModal = defineAsyncComponent(
+  () => import('~/components/features/focus/MentalClosureModal.vue')
+)
+
 const focusStore = useFocusStore()
 const taskStore = useTaskStore()
 const distractionStore = useDistractionStore()
-const shareStore = useShareStore()
 const route = useRoute()
+
+const hasOpenedClosure = ref(false)
+watch(
+  () => focusStore.isMentalClosureOpen,
+  (open) => {
+    if (open) hasOpenedClosure.value = true
+  }
+)
 
 const mainScrollRef = ref<HTMLElement | null>(null)
 const pullDistance = ref(0)
@@ -70,7 +83,7 @@ async function onMainTouchEnd() {
         distractionStore.fetchDistractions()
       ]
       if (route.path.startsWith('/share')) {
-        jobs.push(shareStore.fetchItems())
+        jobs.push(useShareStore().fetchItems())
       }
       await Promise.allSettled(jobs)
     } finally {
@@ -194,9 +207,9 @@ onUnmounted(() => {
       </nav>
     </div>
 
-    <!-- Global Distraction Dump Modal / Bottom Sheet -->
-    <DistractionDumpModal />
-    <!-- Global Mental Closure Modal -->
-    <MentalClosureModal />
+    <!-- Global Distraction Dump Modal / Bottom Sheet (lazy-loaded on demand) -->
+    <DistractionDumpModal v-if="focusStore.isDistractionDumpOpen" />
+    <!-- Global Mental Closure Modal (lazy-loaded on first open) -->
+    <MentalClosureModal v-if="hasOpenedClosure" />
   </div>
 </template>

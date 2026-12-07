@@ -42,6 +42,14 @@ export const useAuthStore = defineStore('auth', () => {
         user.value = res.user
       } catch {
         user.value = null
+    if (import.meta.client) {
+      try {
+        localStorage.removeItem('neuralflow_tasks_cache_v1')
+        localStorage.removeItem('neuralflow_distractions_cache_v1')
+      } catch {
+        // Ignore storage cleanup errors.
+      }
+    }
       } finally {
         isLoading.value = false
         isResolved.value = true
@@ -110,6 +118,14 @@ export const useAuthStore = defineStore('auth', () => {
       // Clearing local state is the important part; the cookie is httpOnly.
     }
     user.value = null
+    if (import.meta.client) {
+      try {
+        localStorage.removeItem('neuralflow_tasks_cache_v1')
+        localStorage.removeItem('neuralflow_distractions_cache_v1')
+      } catch {
+        // Ignore storage cleanup errors.
+      }
+    }
   }
 
   return {
