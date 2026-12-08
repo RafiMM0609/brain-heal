@@ -118,11 +118,6 @@ function handleVolumeInput(event: Event) {
   <div class="flex flex-col items-center justify-center pt-0 pb-2 sm:pb-4 relative w-full max-w-3xl md:max-w-4xl mx-auto px-2">
     <!-- Active Focus Task Header Banner -->
     <div class="mb-4 sm:mb-6 text-center w-full px-2 max-w-3xl mx-auto">
-      <div class="inline-flex items-center gap-1.5 px-3 py-1 bg-primary/10 border border-primary/20 text-primary rounded-full text-xs sm:text-sm font-bold tracking-wider uppercase mb-2">
-        <Icon name="material-symbols:bolt" class="text-[14px]" :class="{ 'animate-pulse': focusStore.isRunning }" aria-hidden="true" />
-        <span>Current focus</span>
-      </div>
-
       <button
         ref="taskPickerTriggerRef"
         type="button"
