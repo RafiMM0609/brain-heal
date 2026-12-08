@@ -156,12 +156,11 @@ function endBreakEarly() {
 
     <div class="relative z-10 w-full max-w-4xl mx-auto flex flex-col items-center">
       <!-- Header -->
-      <header class="mb-8">
-        <Icon name="material-symbols:self-improvement" class="text-[48px] text-secondary mb-2" />
-        <h1 class="text-headline-lg md:text-display-lg font-bold text-primary mb-2">Recharge Phase</h1>
-        <p class="text-body-lg text-on-surface-variant max-w-2xl mx-auto">
-          Allow your neural pathways to reset and restore glucose levels. Engage in one of the guided recovery activities below.
-        </p>
+      <header class="mb-6 flex flex-col items-center">
+        <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-secondary/12 border border-secondary/25 flex items-center justify-center mb-3 shadow-sm">
+          <Icon name="material-symbols:self-improvement" class="text-[64px] sm:text-[76px] text-secondary" aria-hidden="true" />
+        </div>
+        <h1 class="text-headline-lg md:text-display-lg font-bold text-primary">Recharge Phase</h1>
       </header>
 
       <!-- Timer Section -->
