@@ -2,6 +2,8 @@
 import { useTaskStore } from '~/stores/useTaskStore'
 import { useFocusStore } from '~/stores/useFocusStore'
 import { useDistractionStore } from '~/stores/useDistractionStore'
+import { useAuthStore } from '~/stores/useAuthStore'
+import { useProductTour } from '~/composables/useProductTour'
 import { useToast } from '~/composables/useToast'
 import { useSwipeModal } from '~/composables/useSwipeModal'
 import { useTaskDetailModal } from '~/composables/useTaskDetailModal'
@@ -28,6 +30,8 @@ const router = useRouter()
 const taskStore = useTaskStore()
 const focusStore = useFocusStore()
 const distractionStore = useDistractionStore()
+const authStore = useAuthStore()
+const { maybeStartForNewUser } = useProductTour()
 const { showToast } = useToast()
 const { openSwipeModal } = useSwipeModal()
 const { openTaskDetail } = useTaskDetailModal()
@@ -55,19 +59,6 @@ const boardTriggerRef = ref<HTMLButtonElement | null>(null)
 const boardPopoverRef = ref<HTMLElement | null>(null)
 const boardPopoverStyle = ref<Record<string, string>>({})
 const isTouchDevice = ref(false)
-const showQuickStart = ref(false)
-const QUICK_START_KEY = 'neuralflow_quickstart_dismissed'
-
-function dismissQuickStart() {
-  showQuickStart.value = false
-  if (typeof window !== 'undefined') {
-    try {
-      localStorage.setItem(QUICK_START_KEY, '1')
-    } catch {
-      // Ignore storage errors.
-    }
-  }
-}
 
 const todayCount = computed(() => taskStore.doFirstTasks.length + taskStore.delegateTasks.length)
 const pendingDistractions = computed(() =>
@@ -195,13 +186,20 @@ function closeBoardMenu() {
 onMounted(() => {
   if (typeof window !== 'undefined') {
     isTouchDevice.value = 'ontouchstart' in window || navigator.maxTouchPoints > 0
-    try {
-      showQuickStart.value = localStorage.getItem(QUICK_START_KEY) !== '1'
-    } catch {
-      showQuickStart.value = false
+    if (authStore.user) {
+      maybeStartForNewUser()
     }
   }
 })
+
+watch(
+  () => authStore.user,
+  (user) => {
+    if (user) {
+      maybeStartForNewUser()
+    }
+  }
+)
 
 function handleTaskClick(task: TaskItem) {
   if (wasJustDragged()) return
@@ -342,7 +340,7 @@ function handleContextComplete() {
 <template>
   <div class="flex flex-col gap-4 w-full min-w-0">
     <!-- Unified Quick Capture Bar (replaces separate Rapid Input tab) -->
-    <div class="bg-surface-container-lowest border border-surface-variant rounded-xl px-3 py-2 shadow-xs focus-within:border-primary transition-colors">
+    <div data-tour="quick-capture" class="bg-surface-container-lowest border border-surface-variant rounded-xl px-3 py-2 shadow-xs focus-within:border-primary transition-colors">
       <div class="flex items-center gap-2">
         <Icon name="material-symbols:add" class="text-outline text-[20px] shrink-0" aria-hidden="true" />
         <input
@@ -396,27 +394,6 @@ function handleContextComplete() {
       </div>
     </div>
 
-    <!-- 1-Time Dismissible Quick-Start Guide for New Users -->
-    <div
-      v-if="showQuickStart"
-      class="flex items-start sm:items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-primary/8 border border-primary/20 text-xs text-on-surface"
-    >
-      <div class="flex items-start sm:items-center gap-2 min-w-0">
-        <Icon name="material-symbols:tips-and-updates" class="text-[17px] text-primary shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
-        <p class="leading-relaxed">
-          <strong class="font-bold text-primary">Mulai cepat:</strong>
-          Ketik task di atas → tap <strong class="font-semibold">⚡</strong> buat fokus → geser kanan selesai, geser kiri hapus.
-        </p>
-      </div>
-      <button
-        type="button"
-        @click="dismissQuickStart"
-        class="px-2.5 py-1 rounded-lg bg-primary text-on-primary font-semibold text-xs hover:bg-primary-container transition-colors shrink-0"
-      >
-        Paham
-      </button>
-    </div>
-
     <!-- Compact Daily Progress Strip -->
     <div
       v-if="showDailySummary"
@@ -443,7 +420,7 @@ function handleContextComplete() {
     </div>
 
     <!-- Segmented Flow Tabs + Swipe + Board Menu -->
-    <div class="flex items-center justify-between gap-2 border-b border-surface-variant pb-2.5">
+    <div data-tour="flow-tabs" class="flex items-center justify-between gap-2 border-b border-surface-variant pb-2.5">
       <div class="flex items-center gap-1 overflow-x-auto" role="tablist" aria-label="Task buckets">
         <button
           v-for="tab in flowTabs"

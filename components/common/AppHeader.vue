@@ -3,9 +3,11 @@ import { useAuthStore } from '~/stores/useAuthStore'
 import { useFocusStore } from '~/stores/useFocusStore'
 import { useDocumentPiP } from '~/composables/useDocumentPiP'
 import { useUpstashStatus } from '~/composables/useUpstashStatus'
+import { useProductTour } from '~/composables/useProductTour'
 
 const authStore = useAuthStore()
 const focusStore = useFocusStore()
+const { startTour } = useProductTour()
 const router = useRouter()
 const route = useRoute()
 const { pipWindow, isSupported, togglePiP } = useDocumentPiP()
@@ -84,6 +86,16 @@ function closeProfileMenu() {
   isProfileMenuOpen.value = false
 }
 
+async function handleReplayTour() {
+  closeProfileMenu()
+  if (route.path !== '/') {
+    await router.push('/')
+    setTimeout(() => startTour(), 250)
+  } else {
+    startTour()
+  }
+}
+
 function handleLogout() {
   closeProfileMenu()
   authStore.logout()
@@ -154,6 +166,7 @@ onMounted(() => {
           v-for="item in navItems"
           :key="item.to"
           :to="item.to"
+          :data-tour="item.to === '/execute' ? 'nav-execute' : (item.to === '/share' ? 'nav-share' : undefined)"
           class="flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap min-h-9"
           :class="isLinkActive(item.to)
             ? 'bg-primary text-on-primary font-semibold shadow-xs'
@@ -286,6 +299,14 @@ onMounted(() => {
                 >
                   {{ isPermissionGranted ? 'On' : 'Off' }}
                 </span>
+              </button>
+              <button
+                type="button"
+                @click="handleReplayTour"
+                class="flex items-center gap-3 w-full px-3 py-2 rounded-xl text-sm font-medium text-on-surface hover:bg-surface-container-low transition-colors"
+              >
+                <Icon name="material-symbols:tour" class="text-[20px] text-primary" aria-hidden="true" />
+                <span>Panduan Cepat</span>
               </button>
               <button
                 type="button"

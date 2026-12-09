@@ -193,6 +193,7 @@ onUnmounted(() => {
             v-for="item in mobileNavItems"
             :key="item.to"
             :to="item.to"
+            :data-tour="item.to === '/execute' ? 'nav-execute' : (item.to === '/share' ? 'nav-share' : undefined)"
             class="relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[11px] font-semibold transition-colors select-none"
             :class="isMobileNavActive(item.to)
               ? 'text-primary bg-primary/10'

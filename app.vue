@@ -6,6 +6,7 @@ import { useDeviceIntegrations } from '~/composables/useDeviceIntegrations'
 import { useAmbientAudio } from '~/composables/useAmbientAudio'
 import { useTaskDetailModal } from '~/composables/useTaskDetailModal'
 import { useSwipeModal } from '~/composables/useSwipeModal'
+import { useProductTour } from '~/composables/useProductTour'
 import AppToast from '~/components/ui/AppToast.vue'
 
 const AppTaskDetailModal = defineAsyncComponent(
@@ -14,12 +15,16 @@ const AppTaskDetailModal = defineAsyncComponent(
 const MobilePrioritySwipeModal = defineAsyncComponent(
   () => import('~/components/features/prep/MobilePrioritySwipeModal.vue')
 )
+const ProductTourSpotlight = defineAsyncComponent(
+  () => import('~/components/features/onboarding/ProductTourSpotlight.vue')
+)
 
 const route = useRoute()
 const focusStore = useFocusStore()
 const taskStore = useTaskStore()
 const { isModalOpen: isTaskDetailOpen } = useTaskDetailModal()
 const { isSwipeModalOpen } = useSwipeModal()
+const { isTourActive } = useProductTour()
 const { acquireWakeLock, releaseWakeLock, syncAppBadge } = useDeviceIntegrations()
 const {
   selectedPreset: ambientPreset,
@@ -142,4 +147,5 @@ useHead({
   <AppToast />
   <AppTaskDetailModal v-if="isTaskDetailOpen" />
   <MobilePrioritySwipeModal v-if="isSwipeModalOpen" />
+  <ProductTourSpotlight v-if="isTourActive" />
 </template>
