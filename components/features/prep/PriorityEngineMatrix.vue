@@ -55,6 +55,19 @@ const boardTriggerRef = ref<HTMLButtonElement | null>(null)
 const boardPopoverRef = ref<HTMLElement | null>(null)
 const boardPopoverStyle = ref<Record<string, string>>({})
 const isTouchDevice = ref(false)
+const showQuickStart = ref(false)
+const QUICK_START_KEY = 'neuralflow_quickstart_dismissed'
+
+function dismissQuickStart() {
+  showQuickStart.value = false
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(QUICK_START_KEY, '1')
+    } catch {
+      // Ignore storage errors.
+    }
+  }
+}
 
 const todayCount = computed(() => taskStore.doFirstTasks.length + taskStore.delegateTasks.length)
 const pendingDistractions = computed(() =>
@@ -182,6 +195,11 @@ function closeBoardMenu() {
 onMounted(() => {
   if (typeof window !== 'undefined') {
     isTouchDevice.value = 'ontouchstart' in window || navigator.maxTouchPoints > 0
+    try {
+      showQuickStart.value = localStorage.getItem(QUICK_START_KEY) !== '1'
+    } catch {
+      showQuickStart.value = false
+    }
   }
 })
 
@@ -376,6 +394,27 @@ function handleContextComplete() {
           </button>
         </div>
       </div>
+    </div>
+
+    <!-- 1-Time Dismissible Quick-Start Guide for New Users -->
+    <div
+      v-if="showQuickStart"
+      class="flex items-start sm:items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-primary/8 border border-primary/20 text-xs text-on-surface"
+    >
+      <div class="flex items-start sm:items-center gap-2 min-w-0">
+        <Icon name="material-symbols:tips-and-updates" class="text-[17px] text-primary shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
+        <p class="leading-relaxed">
+          <strong class="font-bold text-primary">Mulai cepat:</strong>
+          Ketik task di atas → tap <strong class="font-semibold">⚡</strong> buat fokus → geser kanan selesai, geser kiri hapus.
+        </p>
+      </div>
+      <button
+        type="button"
+        @click="dismissQuickStart"
+        class="px-2.5 py-1 rounded-lg bg-primary text-on-primary font-semibold text-xs hover:bg-primary-container transition-colors shrink-0"
+      >
+        Paham
+      </button>
     </div>
 
     <!-- Compact Daily Progress Strip -->

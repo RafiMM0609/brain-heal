@@ -6,6 +6,7 @@ import { useFocusStore } from '~/stores/useFocusStore'
 import { useTaskStore } from '~/stores/useTaskStore'
 import { useDistractionStore } from '~/stores/useDistractionStore'
 import { useShareStore } from '~/stores/useShareStore'
+import { useAuthStore } from '~/stores/useAuthStore'
 
 const DistractionDumpModal = defineAsyncComponent(
   () => import('~/components/features/focus/DistractionDumpModal.vue')
@@ -17,7 +18,10 @@ const MentalClosureModal = defineAsyncComponent(
 const focusStore = useFocusStore()
 const taskStore = useTaskStore()
 const distractionStore = useDistractionStore()
+const authStore = useAuthStore()
 const route = useRoute()
+
+const isWelcomeScreen = computed(() => route.path === '/' && authStore.isResolved && !authStore.user)
 
 const hasOpenedClosure = ref(false)
 watch(
@@ -167,9 +171,9 @@ onUnmounted(() => {
         </div>
       </main>
 
-      <!-- Distraction Dump FAB on Mobile (hidden on /execute which has its own inline button) -->
+      <!-- Distraction Dump FAB on Mobile (hidden on /execute and Welcome screen) -->
       <button
-        v-if="route.path !== '/execute'"
+        v-if="route.path !== '/execute' && !isWelcomeScreen"
         type="button"
         @click="focusStore.openDistractionDump()"
         class="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] right-4 z-30 md:hidden w-12 h-12 rounded-full bg-primary text-on-primary shadow-xl flex items-center justify-center active:scale-95 transition-all border-2 border-surface-bright"
@@ -178,8 +182,9 @@ onUnmounted(() => {
         <Icon name="material-symbols:edit-note" class="text-[24px]" aria-hidden="true" />
       </button>
 
-      <!-- Mobile Bottom Tab Bar (Thumb-zone navigation) -->
+      <!-- Mobile Bottom Tab Bar (Thumb-zone navigation; hidden on Welcome screen) -->
       <nav
+        v-if="!isWelcomeScreen"
         aria-label="Mobile Navigation"
         class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-surface/95 border-t border-surface-variant px-2 pt-1.5 pb-[calc(0.4rem+env(safe-area-inset-bottom,0px))] shadow-lg"
       >

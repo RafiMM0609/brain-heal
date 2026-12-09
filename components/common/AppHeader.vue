@@ -203,8 +203,18 @@ onMounted(() => {
           />
         </button>
 
+        <!-- Sign In CTA when unauthenticated; Profile Popover when signed in -->
+        <NuxtLink
+          v-if="authStore.isResolved && !authStore.user"
+          to="/login"
+          class="ml-1 inline-flex items-center gap-1.5 px-3 py-1.5 min-h-9 rounded-lg bg-primary text-on-primary text-xs font-bold hover:bg-primary-container transition-colors shadow-2xs"
+        >
+          <Icon name="material-symbols:login" class="text-[16px]" aria-hidden="true" />
+          <span>Sign in</span>
+        </NuxtLink>
+
         <!-- User Profile Avatar Dropdown Trigger (Native Popover API) -->
-        <div class="relative ml-0.5">
+        <div v-else class="relative ml-0.5">
           <button
             ref="profileTriggerRef"
             type="button"
