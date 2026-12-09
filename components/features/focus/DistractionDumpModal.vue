@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { useFocusStore } from '~/stores/useFocusStore'
 import { useDistractionStore } from '~/stores/useDistractionStore'
+import { useToast } from '~/composables/useToast'
 import AppModal from '~/components/ui/AppModal.vue'
 
 const focusStore = useFocusStore()
 const distractionStore = useDistractionStore()
+const { showToast } = useToast()
 const distractionText = ref('')
 const inputRef = ref<HTMLInputElement | null>(null)
 const justSaved = ref(false)
@@ -57,6 +59,12 @@ function handleKeydown(e: KeyboardEvent) {
     e.preventDefault()
     handleSave()
   }
+}
+
+function handleConvertToTask(id: string) {
+  triggerHaptic()
+  distractionStore.convertToTask(id)
+  showToast('Dipindahkan ke Raw Inbox')
 }
 
 function handleSave() {
@@ -150,8 +158,9 @@ function handleSave() {
             <div class="flex items-center gap-2 shrink-0">
               <button
                 v-if="!item.convertedToTask"
-                @click="distractionStore.convertToTask(item.id)"
-                class="text-sm text-primary font-semibold hover:underline flex items-center gap-1"
+                type="button"
+                @click="handleConvertToTask(item.id)"
+                class="text-sm text-primary font-semibold hover:underline flex items-center gap-1 active:scale-95 transition-transform"
               >
                 <Icon name="material-symbols:add-task" class="text-[14px]" aria-hidden="true" /> Convert to task
               </button>

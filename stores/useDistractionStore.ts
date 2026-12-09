@@ -77,21 +77,22 @@ export const useDistractionStore = defineStore('distractions', () => {
 
   async function convertToTask(id: string) {
     const item = distractions.value.find(d => d.id === id)
-    if (item && !item.convertedToTask) {
-      const taskStore = useTaskStore()
-      await taskStore.addTask(item.content, 'inbox')
-      item.convertedToTask = true
-      writeCachedDistractions(distractions.value)
+    if (!item || item.convertedToTask) return
 
-      try {
-        await apiFetch(`/api/distractions/${id}`, {
-          method: 'PATCH',
-          body: { convertedToTask: true }
-        })
-      } catch (err) {
+    // Optimistic update: flip UI immediately (0ms delay) and sync in parallel
+    item.convertedToTask = true
+    writeCachedDistractions(distractions.value)
+
+    const taskStore = useTaskStore()
+    await Promise.allSettled([
+      taskStore.addTask(item.content, 'inbox'),
+      apiFetch(`/api/distractions/${id}`, {
+        method: 'PATCH',
+        body: { convertedToTask: true }
+      }).catch((err) => {
         console.error(`[DistractionStore] Failed to convert distraction ${id}:`, err)
-      }
-    }
+      })
+    ])
   }
 
   async function clearAllDistractions() {
