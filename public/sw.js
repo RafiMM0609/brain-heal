@@ -1,8 +1,13 @@
-// NeuralFlow Service Worker - Static Asset Cache & Web Push Notifications
+// NeuralFlow Service Worker - Instant App Shell (SWR), Asset Cache & Web Push
 
-const CACHE_PREFIX = 'neuralflow-static-'
-const CACHE_NAME = `${CACHE_PREFIX}v3`
+const CACHE_PREFIX = 'neuralflow-'
+const SHELL_CACHE = `${CACHE_PREFIX}shell-v4`
+const ASSET_CACHE = `${CACHE_PREFIX}assets-v4`
+const ACTIVE_CACHES = new Set([SHELL_CACHE, ASSET_CACHE])
+const APP_SHELL_URL = '/'
+
 const PRECACHE_URLS = [
+  APP_SHELL_URL,
   '/manifest.json',
   '/icon-192.png',
   '/icon-512.png',
@@ -13,20 +18,40 @@ const PRECACHE_URLS = [
   '/favicon-16x16.png'
 ]
 
-function isStaticAssetPath(pathname) {
+function isImmutableChunkPath(pathname) {
+  return pathname.startsWith('/_nuxt/')
+}
+
+function isStaticShellAsset(pathname) {
   return (
-    pathname.startsWith('/_nuxt/')
-    || pathname === '/manifest.json'
+    pathname === '/manifest.json'
     || pathname.startsWith('/favicon')
     || pathname === '/apple-touch-icon.png'
     || pathname.startsWith('/icon-')
   )
 }
 
+function isHtmlResponse(response) {
+  const ct = response.headers.get('content-type') || ''
+  return response.ok && response.type === 'basic' && ct.includes('text/html')
+}
+
+async function revalidateAppShell(cache) {
+  try {
+    const fresh = await fetch(APP_SHELL_URL, { cache: 'no-cache' })
+    if (isHtmlResponse(fresh)) {
+      await cache.put(APP_SHELL_URL, fresh.clone())
+    }
+    return fresh
+  } catch {
+    return null
+  }
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
-      .open(CACHE_NAME)
+      .open(SHELL_CACHE)
       .then((cache) => cache.addAll(PRECACHE_URLS))
       .catch(() => {
         // Ignore precache errors on weak networks so SW activation is never blocked
@@ -42,7 +67,7 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+            .filter((key) => key.startsWith(CACHE_PREFIX) && !ACTIVE_CACHES.has(key))
             .map((key) => caches.delete(key))
         )
       )
@@ -50,10 +75,11 @@ self.addEventListener('activate', (event) => {
   )
 })
 
-// Lightweight Cache API strategy:
+// Caching strategies:
 // - Never intercept /api/* or cross-origin requests
-// - Cache-First for immutable Nuxt chunks & PWA icons/manifest
-// - Network-First with cache fallback for HTML navigations
+// - Cache-First for content-hashed /_nuxt/* chunks (never cache 404/errors)
+// - Stale-While-Revalidate for the SPA App Shell ('/') -> <50ms instant open with background update
+// - Stale-While-Revalidate for manifest & icons
 self.addEventListener('fetch', (event) => {
   const { request } = event
   if (request.method !== 'GET') return
@@ -62,9 +88,10 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return
   if (url.pathname.startsWith('/api/')) return
 
-  if (isStaticAssetPath(url.pathname)) {
+  // 1. Immutable Vite/Nuxt hashed chunks: Cache-First
+  if (isImmutableChunkPath(url.pathname)) {
     event.respondWith(
-      caches.open(CACHE_NAME).then(async (cache) => {
+      caches.open(ASSET_CACHE).then(async (cache) => {
         const cached = await cache.match(request)
         if (cached) return cached
 
@@ -78,20 +105,48 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
+  // 2. HTML Navigations: Instant App Shell (Stale-While-Revalidate)
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response && response.ok && response.type === 'basic') {
-            const copy = response.clone()
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {})
-          }
-          return response
-        })
-        .catch(async () => {
-          const cache = await caches.open(CACHE_NAME)
-          return (await cache.match(request)) || (await cache.match('/')) || Response.error()
-        })
+      caches.open(SHELL_CACHE).then(async (cache) => {
+        const cachedShell = await cache.match(APP_SHELL_URL)
+        const networkPromise = revalidateAppShell(cache)
+
+        if (cachedShell) {
+          event.waitUntil(networkPromise)
+          return cachedShell
+        }
+
+        const fresh = await networkPromise
+        if (fresh) return fresh
+        return Response.error()
+      })
+    )
+    return
+  }
+
+  // 3. Static shell icons & manifest: Stale-While-Revalidate
+  if (isStaticShellAsset(url.pathname)) {
+    event.respondWith(
+      caches.open(SHELL_CACHE).then(async (cache) => {
+        const cached = await cache.match(request)
+        const networkPromise = fetch(request)
+          .then((response) => {
+            if (response && response.ok && response.type === 'basic') {
+              cache.put(request, response.clone()).catch(() => {})
+            }
+            return response
+          })
+          .catch(() => null)
+
+        if (cached) {
+          event.waitUntil(networkPromise)
+          return cached
+        }
+
+        const fresh = await networkPromise
+        return fresh || Response.error()
+      })
     )
   }
 })

@@ -10,6 +10,10 @@ if (fs.existsSync(envPath)) {
 
 export default defineNuxtConfig({
   compatibilityDate: '2026-08-28',
+  // Serve a static SPA App Shell from Edge CDN (0ms Vercel HTML cold start),
+  // while keeping all /api/** routes on Nitro Serverless Functions.
+  ssr: false,
+  spaLoadingTemplate: false,
   // Audit L1: DevTools must never be enabled in a production build.
   devtools: { enabled: import.meta.dev },
 
@@ -29,6 +33,13 @@ export default defineNuxtConfig({
     '@nuxtjs/tailwindcss',
     '@nuxt/icon'
   ],
+
+  // Bundle only scanned icons directly into the client build (zero runtime icon API fetches)
+  icon: {
+    clientBundle: {
+      scan: true
+    }
+  },
 
   components: [
     {
@@ -91,6 +102,16 @@ export default defineNuxtConfig({
           'Cache-Control': 'no-store, no-cache, must-revalidate, private',
           'X-Content-Type-Options': 'nosniff',
           'Referrer-Policy': 'no-referrer'
+        }
+      },
+      '/_nuxt/**': {
+        headers: {
+          'Cache-Control': 'public, max-age=31536000, immutable'
+        }
+      },
+      '/sw.js': {
+        headers: {
+          'Cache-Control': 'no-cache, no-store, must-revalidate'
         }
       },
       '/**': {
