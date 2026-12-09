@@ -81,6 +81,12 @@ export default defineNuxtConfig({
         { rel: 'icon', type: 'image/png', sizes: '16x16', href: '/favicon-16x16.png?v=2' },
         { rel: 'shortcut icon', href: '/favicon.ico?v=2' },
         { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png?v=2' }
+      ],
+      script: [
+        {
+          // Apply dark/light background before first paint so static SPA shell never flashes white
+          innerHTML: "(function(){try{var m=localStorage.getItem('neuralflow-color-mode');var d=m==='dark'||(m!=='light'&&matchMedia('(prefers-color-scheme:dark)').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.style.backgroundColor=d?'#111416':'#f8f9fa';}catch(e){}})();"
+        }
       ]
     }
   },

@@ -5,6 +5,18 @@ const SHELL_CACHE = `${CACHE_PREFIX}shell-v4`
 const ASSET_CACHE = `${CACHE_PREFIX}assets-v4`
 const ACTIVE_CACHES = new Set([SHELL_CACHE, ASSET_CACHE])
 const APP_SHELL_URL = '/'
+const MAX_ASSET_CACHE_ENTRIES = 60
+
+async function trimAssetCache(cache) {
+  try {
+    const keys = await cache.keys()
+    if (keys.length <= MAX_ASSET_CACHE_ENTRIES) return
+    const excess = keys.length - MAX_ASSET_CACHE_ENTRIES
+    await Promise.all(keys.slice(0, excess).map((key) => cache.delete(key)))
+  } catch {
+    // Ignore cache trim errors.
+  }
+}
 
 const PRECACHE_URLS = [
   APP_SHELL_URL,
@@ -97,7 +109,10 @@ self.addEventListener('fetch', (event) => {
 
         const response = await fetch(request)
         if (response && response.ok && response.type === 'basic') {
-          cache.put(request, response.clone()).catch(() => {})
+          cache
+            .put(request, response.clone())
+            .then(() => trimAssetCache(cache))
+            .catch(() => {})
         }
         return response
       })
