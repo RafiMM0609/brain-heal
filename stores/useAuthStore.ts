@@ -1,8 +1,18 @@
 import { defineStore } from 'pinia'
 import type { UserProfile } from '~/types/user'
+import type { TaskItem } from '~/types/task'
+import type { FocusSession, DistractionItem } from '~/types/focus'
 
 interface MeResponse {
   user: UserProfile
+}
+
+interface BootstrapResponse {
+  user: UserProfile | null
+  tasks: TaskItem[]
+  session: FocusSession | null
+  distractions: DistractionItem[]
+  redisConnected?: boolean
 }
 
 export const useAuthStore = defineStore('auth', () => {
@@ -30,26 +40,42 @@ export const useAuthStore = defineStore('auth', () => {
    */
   let inflight: Promise<void> | null = null
 
-  async function loadUserFromStorage() {
+  function clearLocalDataCaches() {
+    if (!import.meta.client) return
+    try {
+      localStorage.removeItem('neuralflow_tasks_cache_v1')
+      localStorage.removeItem('neuralflow_distractions_cache_v1')
+    } catch {
+      // Ignore storage cleanup errors.
+    }
+  }
+
+  /**
+   * Single-call app boot: fetches user + tasks + focus session + distractions
+   * in one roundtrip via /api/bootstrap and hydrates all Pinia stores together.
+   */
+  async function bootstrapApp() {
     if (inflight) return inflight
 
     inflight = (async () => {
       isLoading.value = true
       try {
-        const res = await $fetch<MeResponse>('/api/auth/me', {
+        const res = await $fetch<BootstrapResponse>('/api/bootstrap', {
           headers: import.meta.server ? useRequestHeaders(['cookie']) : undefined
         })
         user.value = res.user
+        if (res.user) {
+          useTaskStore().hydrateFromBootstrap(Array.isArray(res.tasks) ? res.tasks : [])
+          useFocusStore().hydrateFromBootstrap(res.session || null)
+          useDistractionStore().hydrateFromBootstrap(Array.isArray(res.distractions) ? res.distractions : [])
+        } else {
+          clearLocalDataCaches()
+          useTaskStore().hydrateFromBootstrap([])
+          useDistractionStore().hydrateFromBootstrap([])
+        }
       } catch {
         user.value = null
-    if (import.meta.client) {
-      try {
-        localStorage.removeItem('neuralflow_tasks_cache_v1')
-        localStorage.removeItem('neuralflow_distractions_cache_v1')
-      } catch {
-        // Ignore storage cleanup errors.
-      }
-    }
+        clearLocalDataCaches()
       } finally {
         isLoading.value = false
         isResolved.value = true
@@ -60,16 +86,18 @@ export const useAuthStore = defineStore('auth', () => {
     return inflight
   }
 
+  async function loadUserFromStorage() {
+    return bootstrapApp()
+  }
+
   function refreshUserData() {
     if (!import.meta.client) return
     nextTick(() => {
-      try {
-        useTaskStore().fetchTasks()
-        useFocusStore().fetchSession()
-        useDistractionStore().fetchDistractions()
-        useShareStore().fetchItems()
-      } catch (err) {
+      bootstrapApp().catch((err) => {
         console.error('[AuthStore] Error refreshing user data:', err)
+      })
+      if (window.location.pathname.startsWith('/share')) {
+        useShareStore().fetchItems()
       }
     })
   }
@@ -133,6 +161,7 @@ export const useAuthStore = defineStore('auth', () => {
     isLoading,
     isResolved,
     isAuthenticated,
+    bootstrapApp,
     loadUserFromStorage,
     loginAsGuest,
     registerUser,

@@ -115,6 +115,12 @@ export const useDistractionStore = defineStore('distractions', () => {
     }
   }
 
+  function hydrateFromBootstrap(list: DistractionItem[]) {
+    distractions.value = list
+    writeCachedDistractions(list)
+    isLoading.value = false
+  }
+
   if (import.meta.client) {
     const path = window.location.pathname
     if (path !== '/login' && path !== '/register') {
@@ -122,7 +128,6 @@ export const useDistractionStore = defineStore('distractions', () => {
       if (cached && cached.length > 0) {
         distractions.value = cached
       }
-      fetchDistractions()
     }
   }
 
@@ -130,6 +135,7 @@ export const useDistractionStore = defineStore('distractions', () => {
     distractions,
     isLoading,
     fetchDistractions,
+    hydrateFromBootstrap,
     addDistraction,
     convertToTask,
     clearAllDistractions,

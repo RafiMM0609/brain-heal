@@ -190,7 +190,14 @@ export const useTaskStore = defineStore('tasks', () => {
     }
   }
 
-  // Hydrate cached tasks at 0ms (Stale-While-Revalidate) then revalidate from server
+  function hydrateFromBootstrap(list: TaskItem[]) {
+    tasks.value = list
+    writeCachedTasks(list)
+    isLoading.value = false
+  }
+
+  // Hydrate cached tasks at 0ms (Stale-While-Revalidate); fresh server data
+  // arrives in a single call via /api/bootstrap from plugins/auth.client.ts.
   if (import.meta.client) {
     const path = window.location.pathname
     if (path !== '/login' && path !== '/register') {
@@ -198,7 +205,6 @@ export const useTaskStore = defineStore('tasks', () => {
       if (cached && cached.length > 0) {
         tasks.value = cached
       }
-      fetchTasks()
     }
   }
 
@@ -212,6 +218,7 @@ export const useTaskStore = defineStore('tasks', () => {
     eliminateTasks,
     completedTasks,
     fetchTasks,
+    hydrateFromBootstrap,
     addTask,
     moveTask,
     toggleTaskComplete,

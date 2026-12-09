@@ -122,40 +122,45 @@ export const useFocusStore = defineStore('focus', () => {
     return Math.min(100, Math.round((elapsedSeconds.value / durationSeconds.value) * 100))
   })
 
+  function applySessionPayload(session: FocusSession | null) {
+    if (!session) return
+    if (session.timestamp) {
+      const serverTime = new Date(session.timestamp).getTime()
+      if (serverTime < lastLocalActionTimestamp.value) {
+        return // Ignore stale server session data
+      }
+    }
+    if (session.taskId) activeTaskId.value = session.taskId
+    if (session.taskTitle) activeTaskTitle.value = session.taskTitle
+    if (session.mode) mode.value = session.mode
+    if (session.durationSeconds) durationSeconds.value = session.durationSeconds
+    // A running local timer is authoritative for both elapsed time and the
+    // target timestamp, because everything displayed is derived from the
+    // target. Adopting the payload's target here made the countdown jump
+    // (e.g. 40s elapsed became 1440s) whenever a sync arrived mid-session.
+    const localIsCounting = isRunning.value && targetEndTimestamp.value !== null
+    if (!localIsCounting && session.elapsedSeconds !== undefined) {
+      elapsedSeconds.value = session.elapsedSeconds
+    }
+
+    if (session.isRunning && session.targetEndTimestamp) {
+      if (!localIsCounting) {
+        targetEndTimestamp.value = session.targetEndTimestamp
+        startTimerLocalOnly()
+      } else {
+        // Same session, already counting: re-derive instead of re-targeting.
+        updateElapsedFromWallClock()
+      }
+    } else if (session.isRunning === false && isRunning.value) {
+      pauseTimerLocalOnly()
+    }
+  }
+
   async function fetchSession() {
     try {
       const res = await apiFetch<{ session: FocusSession | null }>('/api/focus/session')
       if (res && res.session) {
-        if (res.session.timestamp) {
-          const serverTime = new Date(res.session.timestamp).getTime()
-          if (serverTime < lastLocalActionTimestamp.value) {
-            return // Ignore stale server session data
-          }
-        }
-        if (res.session.taskId) activeTaskId.value = res.session.taskId
-        if (res.session.taskTitle) activeTaskTitle.value = res.session.taskTitle
-        if (res.session.mode) mode.value = res.session.mode
-        if (res.session.durationSeconds) durationSeconds.value = res.session.durationSeconds
-        // A running local timer is authoritative for both elapsed time and the
-        // target timestamp, because everything displayed is derived from the
-        // target. Adopting the payload's target here made the countdown jump
-        // (e.g. 40s elapsed became 1440s) whenever a sync arrived mid-session.
-        const localIsCounting = isRunning.value && targetEndTimestamp.value !== null
-        if (!localIsCounting && res.session.elapsedSeconds !== undefined) {
-          elapsedSeconds.value = res.session.elapsedSeconds
-        }
-
-        if (res.session.isRunning && res.session.targetEndTimestamp) {
-          if (!localIsCounting) {
-            targetEndTimestamp.value = res.session.targetEndTimestamp
-            startTimerLocalOnly()
-          } else {
-            // Same session, already counting: re-derive instead of re-targeting.
-            updateElapsedFromWallClock()
-          }
-        } else if (res.session.isRunning === false && isRunning.value) {
-          pauseTimerLocalOnly()
-        }
+        applySessionPayload(res.session)
       }
     } catch (err) {
       console.error('[FocusStore] Failed to fetch focus session:', err)
@@ -430,11 +435,6 @@ export const useFocusStore = defineStore('focus', () => {
   }
 
   if (import.meta.client) {
-    const path = window.location.pathname
-    if (path !== '/login' && path !== '/register') {
-      fetchSession()
-    }
-
     // Handle tab visibility change (iOS Safari wake-up from background)
     window.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && isRunning.value) {
@@ -465,6 +465,7 @@ export const useFocusStore = defineStore('focus', () => {
     resetEnergyPoints,
     addEnergyPoints,
     fetchSession,
+    hydrateFromBootstrap: applySessionPayload,
     setFocusTask,
     updateElapsedFromWallClock,
     startTimer,

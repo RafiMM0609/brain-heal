@@ -1,4 +1,4 @@
 export default defineNuxtPlugin(() => {
   const authStore = useAuthStore()
-  authStore.loadUserFromStorage()
+  authStore.bootstrapApp()
 })
