@@ -165,20 +165,16 @@ async function copyTextHandler(item: ShareItem) {
 }
 
 async function copyImageHandler(item: ShareItem) {
-  copiedItemId.value = item.id
   const result = await copyImageToClipboard(item.content)
   if (result.success) {
-    if (result.mode === 'blob') {
-      showToast('Image copied — just paste it')
-    } else {
-      showToast('Image copied as Base64')
-    }
+    copiedItemId.value = item.id
+    showToast('Gambar berhasil di-copy — tinggal paste!')
+    setTimeout(() => {
+      if (copiedItemId.value === item.id) copiedItemId.value = null
+    }, 2000)
   } else {
-    showToast('Could not copy the image.', 'error')
+    showToast('Browser memblokir copy gambar. Tekan & tahan gambar lalu pilih Copy.', 'error')
   }
-  setTimeout(() => {
-    if (copiedItemId.value === item.id) copiedItemId.value = null
-  }, 2000)
 }
 
 function extractUrl(text: string): string | null {
@@ -202,9 +198,13 @@ async function convertShareToTask(item: ShareItem) {
   showToast('Ditambahkan ke Raw Inbox')
 }
 
-function downloadImageHandler(item: ShareItem) {
-  downloadMedia(item.content, item.fileName || `shared-image-${Date.now()}.jpg`)
-  showToast('Image downloaded')
+async function downloadImageHandler(item: ShareItem) {
+  const result = await downloadMedia(item.content, item.fileName || `shared-image-${Date.now()}.jpg`)
+  if (result === 'downloaded') {
+    showToast('Tersimpan ke folder Downloads')
+  } else if (result === 'failed') {
+    showToast('Gagal menyimpan gambar', 'error')
+  }
 }
 
 function formatTimeAgo(isoString: string): string {

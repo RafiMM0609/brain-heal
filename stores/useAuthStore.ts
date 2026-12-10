@@ -1,4 +1,6 @@
 import { defineStore } from 'pinia'
+import { useUpstashStatus } from '~/composables/useUpstashStatus'
+import { useOfflineQueue } from '~/composables/useOfflineQueue'
 import type { UserProfile } from '~/types/user'
 import type { TaskItem } from '~/types/task'
 import type { FocusSession, DistractionItem } from '~/types/focus'
@@ -45,6 +47,7 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       localStorage.removeItem('neuralflow_tasks_cache_v1')
       localStorage.removeItem('neuralflow_distractions_cache_v1')
+      useOfflineQueue().clearQueue()
     } catch {
       // Ignore storage cleanup errors.
     }
@@ -64,18 +67,26 @@ export const useAuthStore = defineStore('auth', () => {
           headers: import.meta.server ? useRequestHeaders(['cookie']) : undefined
         })
         user.value = res.user
+        useUpstashStatus().setConnectedStatus(res.redisConnected !== false)
         if (res.user) {
-          useTaskStore().hydrateFromBootstrap(Array.isArray(res.tasks) ? res.tasks : [])
+          const taskStore = useTaskStore()
+          taskStore.hydrateFromBootstrap(Array.isArray(res.tasks) ? res.tasks : [])
           useFocusStore().hydrateFromBootstrap(res.session || null)
           useDistractionStore().hydrateFromBootstrap(Array.isArray(res.distractions) ? res.distractions : [])
+          // Flush any mutations captured while offline
+          taskStore.flushOfflineQueue().catch(() => {})
         } else {
           clearLocalDataCaches()
           useTaskStore().hydrateFromBootstrap([])
           useDistractionStore().hydrateFromBootstrap([])
         }
       } catch {
-        user.value = null
-        clearLocalDataCaches()
+        useUpstashStatus().setConnectedStatus(false)
+        // Only clear local state when online; preserve cached tasks when opening offline
+        if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+          user.value = null
+          clearLocalDataCaches()
+        }
       } finally {
         isLoading.value = false
         isResolved.value = true

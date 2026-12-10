@@ -1,13 +1,16 @@
-import { ref, onMounted } from 'vue'
+import { ref } from 'vue'
 
-// Shared singleton state so `/api/health` is only checked once per session after idle
+// Shared singleton state populated directly from /api/bootstrap (0 extra /api/health pings on boot)
 const isConnected = ref(true)
 const latency = ref<number | null>(null)
 const endpointHost = ref<string>('Upstash Cloud')
 const isChecking = ref(false)
-let hasScheduledInitialCheck = false
 
 export function useUpstashStatus() {
+  function setConnectedStatus(connected: boolean) {
+    isConnected.value = connected
+  }
+
   async function checkHealth() {
     if (!import.meta.client || isChecking.value) return
     try {
@@ -27,24 +30,12 @@ export function useUpstashStatus() {
     }
   }
 
-  if (import.meta.client) {
-    onMounted(() => {
-      if (hasScheduledInitialCheck) return
-      hasScheduledInitialCheck = true
-      const run = () => { checkHealth().catch(() => {}) }
-      if ('requestIdleCallback' in window) {
-        window.requestIdleCallback(run, { timeout: 2000 })
-      } else {
-        setTimeout(run, 1500)
-      }
-    })
-  }
-
   return {
     isConnected,
     latency,
     endpointHost,
     isChecking,
+    setConnectedStatus,
     checkHealth
   }
 }

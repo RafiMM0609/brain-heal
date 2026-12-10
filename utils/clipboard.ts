@@ -1,7 +1,10 @@
 /**
  * Clipboard & Media Helpers
- * Centralized utility for cross-browser clipboard operations and media downloads
- * with robust fallbacks for non-secure contexts and legacy browsers.
+ * Centralized utility for cross-browser clipboard operations and media downloads.
+ *
+ * Safari iOS note: `navigator.clipboard.write()` MUST be called synchronously
+ * within the user tap gesture, passing a `Promise<Blob>` inside `ClipboardItem`
+ * so the gesture token does not expire while converting JPEG/WebP to PNG.
  */
 
 export async function copyTextToClipboard(text: string): Promise<boolean> {
@@ -10,7 +13,7 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
       await navigator.clipboard.writeText(text)
       return true
     }
-    
+
     // Fallback for non-secure contexts or unsupported Clipboard API
     if (typeof document !== 'undefined') {
       const textArea = document.createElement('textarea')
@@ -35,64 +38,129 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
 
 export interface CopyImageResult {
   success: boolean
-  mode: 'blob' | 'base64' | 'none'
+  mode: 'blob' | 'none'
   error?: unknown
 }
 
+function dataUrlToBlob(dataUrl: string): Blob {
+  const [header, base64] = dataUrl.split(',')
+  const mimeMatch = header?.match(/data:([^;]+)/)
+  const mime = mimeMatch ? mimeMatch[1] : 'image/png'
+  const binary = atob(base64 || '')
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i)
+  }
+  return new Blob([bytes], { type: mime })
+}
+
+async function resolveImageBlob(contentUrl: string): Promise<Blob> {
+  if (contentUrl.startsWith('data:')) {
+    return dataUrlToBlob(contentUrl)
+  }
+  const res = await fetch(contentUrl)
+  return await res.blob()
+}
+
+async function toPngBlob(contentUrl: string): Promise<Blob> {
+  const blob = await resolveImageBlob(contentUrl)
+  if (blob.type === 'image/png') return blob
+
+  const img = new Image()
+  img.crossOrigin = 'anonymous'
+  img.src = contentUrl
+  await new Promise<void>((resolve, reject) => {
+    img.onload = () => resolve()
+    img.onerror = () => reject(new Error('Failed to decode image for PNG conversion'))
+  })
+
+  const canvas = document.createElement('canvas')
+  canvas.width = img.naturalWidth || img.width
+  canvas.height = img.naturalHeight || img.height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return blob
+  ctx.drawImage(img, 0, 0)
+
+  return await new Promise<Blob>((resolve) => {
+    canvas.toBlob((converted) => resolve(converted || blob), 'image/png')
+  })
+}
+
+/**
+ * Copies the actual image binary (PNG) to the system clipboard.
+ * Never falls back to copying a raw Base64 text string.
+ */
 export async function copyImageToClipboard(contentUrl: string): Promise<CopyImageResult> {
+  if (
+    typeof navigator === 'undefined'
+    || !navigator.clipboard
+    || typeof navigator.clipboard.write !== 'function'
+    || typeof ClipboardItem === 'undefined'
+  ) {
+    return { success: false, mode: 'none' }
+  }
+
   try {
-    const res = await fetch(contentUrl)
-    const blob = await res.blob()
-
-    let pngBlob = blob
-    if (blob.type !== 'image/png') {
-      const img = new Image()
-      img.src = contentUrl
-      await new Promise((resolve, reject) => {
-        img.onload = () => resolve(true)
-        img.onerror = reject
+    // Pass Promise<Blob> directly to ClipboardItem synchronously inside the tap gesture
+    // so Safari iOS / WebKit preserves user activation during async PNG conversion.
+    const pngPromise = toPngBlob(contentUrl)
+    await navigator.clipboard.write([
+      new ClipboardItem({
+        'image/png': pngPromise
       })
-      const canvas = document.createElement('canvas')
-      canvas.width = img.width
-      canvas.height = img.height
-      const ctx = canvas.getContext('2d')
-      ctx?.drawImage(img, 0, 0)
-      pngBlob = await new Promise<Blob>((resolve) =>
-        canvas.toBlob((b) => resolve(b || blob), 'image/png')
-      )
-    }
-
-    if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.write === 'function') {
-      await navigator.clipboard.write([
-        new ClipboardItem({
-          [pngBlob.type]: pngBlob
-        })
-      ])
-      return { success: true, mode: 'blob' }
-    } else if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      await navigator.clipboard.writeText(contentUrl)
-      return { success: true, mode: 'base64' }
-    } else {
-      const fallbackSuccess = await copyTextToClipboard(contentUrl)
-      return { success: fallbackSuccess, mode: fallbackSuccess ? 'base64' : 'none' }
-    }
+    ])
+    return { success: true, mode: 'blob' }
   } catch (err) {
-    console.warn('[Clipboard] Failed to copy image blob, attempting text fallback:', err)
-    try {
-      const fallbackSuccess = await copyTextToClipboard(contentUrl)
-      return { success: fallbackSuccess, mode: fallbackSuccess ? 'base64' : 'none' }
-    } catch {
-      return { success: false, mode: 'none', error: err }
-    }
+    console.warn('[Clipboard] Failed to copy image blob:', err)
+    return { success: false, mode: 'none', error: err }
   }
 }
 
-export function downloadMedia(url: string, filename: string): void {
-  if (typeof document === 'undefined') return
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename || `download-${Date.now()}`
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
+export type DownloadMediaResult = 'shared' | 'downloaded' | 'cancelled' | 'failed'
+
+/**
+ * Saves an image cleanly across platforms:
+ * - On iOS / mobile supporting Web Share with files: opens the native Share Sheet
+ *   so the user can tap "Save Image" (straight to Photos) or "Save to Files".
+ * - On desktop browsers: triggers a real Blob download into the Downloads folder.
+ */
+export async function downloadMedia(url: string, filename: string): Promise<DownloadMediaResult> {
+  if (typeof document === 'undefined') return 'failed'
+  const safeName = filename || `neuralflow-image-${Date.now()}.jpg`
+
+  try {
+    const blob = await resolveImageBlob(url)
+    const ext = blob.type === 'image/png' ? 'png' : 'jpg'
+    const finalName = /\.[a-z0-9]+$/i.test(safeName) ? safeName : `${safeName}.${ext}`
+
+    // Prefer native file Share Sheet on iOS / mobile touch devices so user chooses Photos / Files
+    const isMobileTouch = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0)
+    if (isMobileTouch && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      const file = new File([blob], finalName, { type: blob.type || 'image/jpeg' })
+      if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: finalName })
+          return 'shared'
+        } catch (err: unknown) {
+          if (err instanceof Error && err.name === 'AbortError') {
+            return 'cancelled'
+          }
+          // Fall through to standard anchor download if share failed.
+        }
+      }
+    }
+
+    const blobUrl = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = blobUrl
+    link.download = finalName
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 5000)
+    return 'downloaded'
+  } catch (err) {
+    console.warn('[Clipboard] Failed to download media:', err)
+    return 'failed'
+  }
 }

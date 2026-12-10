@@ -1,12 +1,14 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { useApi } from '~/composables/useApi'
+import { useOfflineQueue, isNetworkOfflineError } from '~/composables/useOfflineQueue'
 import type { TaskItem, QuadrantType } from '~/types/task'
 
 const TASKS_CACHE_KEY = 'neuralflow_tasks_cache_v1'
 
 export const useTaskStore = defineStore('tasks', () => {
   const { apiFetch } = useApi()
+  const offlineQueue = useOfflineQueue()
   const tasks = ref<TaskItem[]>([])
 
   const isLoading = ref(false)
@@ -82,7 +84,11 @@ export const useTaskStore = defineStore('tasks', () => {
       }
       return res?.task || tempTask
     } catch (err) {
-      console.error('[TaskStore] Failed to create task on backend:', err)
+      if (isNetworkOfflineError(err)) {
+        offlineQueue.enqueue({ method: 'POST', url: '/api/tasks', body: { title: trimmed, quadrant } })
+      } else {
+        console.error('[TaskStore] Failed to create task on backend:', err)
+      }
       return tempTask
     }
   }
@@ -100,7 +106,11 @@ export const useTaskStore = defineStore('tasks', () => {
         body: { quadrant: targetQuadrant }
       })
     } catch (err) {
-      console.error(`[TaskStore] Failed to move task ${taskId}:`, err)
+      if (isNetworkOfflineError(err)) {
+        offlineQueue.enqueue({ method: 'PATCH', url: `/api/tasks/${taskId}`, body: { quadrant: targetQuadrant } })
+      } else {
+        console.error(`[TaskStore] Failed to move task ${taskId}:`, err)
+      }
     }
   }
 
@@ -115,7 +125,11 @@ export const useTaskStore = defineStore('tasks', () => {
           body: { completed: task.completed }
         })
       } catch (err) {
-        console.error(`[TaskStore] Failed to toggle task ${taskId}:`, err)
+        if (isNetworkOfflineError(err)) {
+          offlineQueue.enqueue({ method: 'PATCH', url: `/api/tasks/${taskId}`, body: { completed: task.completed } })
+        } else {
+          console.error(`[TaskStore] Failed to toggle task ${taskId}:`, err)
+        }
       }
     }
   }
@@ -140,10 +154,15 @@ export const useTaskStore = defineStore('tasks', () => {
         method: 'DELETE'
       })
     } catch (err) {
+      if (isNetworkOfflineError(err)) {
+        offlineQueue.enqueue({ method: 'DELETE', url: `/api/tasks/${taskId}` })
+        return { success: true, task: removed, undoable: !!options.undoable }
+      }
       console.error(`[TaskStore] Failed to delete task ${taskId}:`, err)
       // Put the task back so the UI does not lie about the server state.
       if (removed && !tasks.value.some(t => t.id === removed.id)) {
         tasks.value.splice(index, 0, removed)
+        writeCachedTasks(tasks.value)
       }
       return { success: false, task: removed }
     }
@@ -196,9 +215,19 @@ export const useTaskStore = defineStore('tasks', () => {
     isLoading.value = false
   }
 
+  async function flushOfflineQueue() {
+    await offlineQueue.flush(
+      (mut) => apiFetch(mut.url, { method: mut.method, body: mut.body }),
+      async () => {
+        await fetchTasks()
+      }
+    )
+  }
+
   // Hydrate cached tasks at 0ms (Stale-While-Revalidate); fresh server data
   // arrives in a single call via /api/bootstrap from plugins/auth.client.ts.
   if (import.meta.client) {
+    offlineQueue.bindAutoFlush(flushOfflineQueue)
     const path = window.location.pathname
     if (path !== '/login' && path !== '/register') {
       const cached = readCachedTasks()
@@ -219,6 +248,7 @@ export const useTaskStore = defineStore('tasks', () => {
     completedTasks,
     fetchTasks,
     hydrateFromBootstrap,
+    flushOfflineQueue,
     addTask,
     moveTask,
     toggleTaskComplete,
