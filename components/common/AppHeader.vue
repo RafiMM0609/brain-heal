@@ -39,12 +39,28 @@ const pulseTriggerRef = ref<HTMLButtonElement | null>(null)
 const pulsePopoverRef = ref<HTMLElement | null>(null)
 const pulsePopoverStyle = ref<Record<string, string>>({})
 
-// Daily progress ring: 50% weight from focus minutes (goal 60m) + 50% from tasks done today (goal 5)
+const isWorkSessionActive = computed(() =>
+  focusStore.isRunning && (focusStore.mode === 'work' || focusStore.mode === 'quickWork')
+)
+
+const liveTodayFocusMinutes = computed(() => {
+  const activeElapsedMins = isWorkSessionActive.value
+    ? Math.floor(focusStore.elapsedSeconds / 60)
+    : 0
+  return focusStore.todayFocusMinutes + activeElapsedMins
+})
+
+// Daily progress ring:
+// - While a focus session is running: mirrors the live session progress smoothly
+// - While idle: 50% weight from today's focus minutes (goal 60m) + 50% from tasks done today (goal 5)
 const dailyProgressRatio = computed(() => {
-  const focusRatio = Math.min(1, focusStore.todayFocusMinutes / 60)
+  if (focusStore.isRunning) {
+    return Math.max(0.08, focusStore.progressPercent / 100)
+  }
+  const focusRatio = Math.min(1, liveTodayFocusMinutes.value / 60)
   const doneRatio = Math.min(1, taskStore.todayCompletedCount / 5)
   const combined = focusRatio * 0.5 + doneRatio * 0.5
-  return Math.max(combined, (focusStore.todayFocusMinutes > 0 || taskStore.todayCompletedCount > 0) ? 0.12 : 0)
+  return Math.max(combined, (liveTodayFocusMinutes.value > 0 || taskStore.todayCompletedCount > 0) ? 0.12 : 0)
 })
 const RING_CIRCUMFERENCE = 56.55
 const dailyRingDashoffset = computed(() =>
@@ -190,26 +206,40 @@ onMounted(() => {
           ref="pulseTriggerRef"
           type="button"
           popovertarget="daily-pulse-popover"
-          class="inline-flex items-center gap-2 pl-2 pr-3 py-1 min-h-9 rounded-full bg-surface-container-low border border-surface-variant hover:border-primary/40 active:scale-[0.98] transition-all text-xs font-semibold text-on-surface"
+          class="inline-flex items-center gap-2 pl-2 pr-3 py-1 min-h-9 rounded-full border active:scale-[0.98] transition-all text-xs font-semibold text-on-surface"
+          :class="focusStore.isRunning
+            ? 'bg-primary/10 border-primary/35'
+            : 'bg-surface-container-low border-surface-variant hover:border-primary/40'"
           title="Progres fokus & task hari ini"
           aria-label="Progres hari ini"
         >
-          <svg class="w-[18px] h-[18px] -rotate-90 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" class="text-surface-variant" stroke-width="3" />
-            <circle
-              cx="12"
-              cy="12"
-              r="9"
-              fill="none"
-              stroke="currentColor"
-              class="text-status-online transition-all duration-500"
-              stroke-width="3"
-              :stroke-dasharray="RING_CIRCUMFERENCE"
-              :stroke-dashoffset="dailyRingDashoffset"
-              stroke-linecap="round"
+          <span class="relative inline-flex items-center justify-center shrink-0">
+            <svg class="w-[18px] h-[18px] -rotate-90" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" class="text-surface-variant" stroke-width="3" />
+              <circle
+                cx="12"
+                cy="12"
+                r="9"
+                fill="none"
+                stroke="currentColor"
+                class="transition-all duration-500"
+                :class="focusStore.isRunning ? 'text-primary' : 'text-status-online'"
+                stroke-width="3"
+                :stroke-dasharray="RING_CIRCUMFERENCE"
+                :stroke-dashoffset="dailyRingDashoffset"
+                stroke-linecap="round"
+              />
+            </svg>
+            <span
+              v-if="focusStore.isRunning"
+              class="absolute w-1.5 h-1.5 rounded-full bg-primary animate-pulse"
+              aria-hidden="true"
             />
-          </svg>
-          <span class="font-mono font-bold">{{ focusStore.todayFocusMinutes }}m</span>
+          </span>
+          <span v-if="focusStore.isRunning" class="font-mono font-bold text-primary">
+            {{ focusStore.formattedTime }}
+          </span>
+          <span v-else class="font-mono font-bold">{{ liveTodayFocusMinutes }}m</span>
           <span class="text-outline" aria-hidden="true">·</span>
           <span class="text-status-online font-bold">{{ taskStore.todayCompletedCount }} done</span>
           <span
@@ -241,10 +271,10 @@ onMounted(() => {
           <div class="grid grid-cols-2 gap-2 mb-3">
             <div class="p-2.5 rounded-xl bg-surface-container-low border border-surface-variant">
               <div class="text-lg font-extrabold font-mono text-primary leading-tight">
-                {{ focusStore.todayFocusMinutes }}m
+                {{ liveTodayFocusMinutes }}m
               </div>
               <div class="text-[11px] text-on-surface-variant mt-0.5">
-                {{ focusStore.todaySessionsCount }} sesi fokus
+                {{ focusStore.isRunning ? `Aktif · ${focusStore.formattedTime}` : `${focusStore.todaySessionsCount} sesi fokus` }}
               </div>
             </div>
             <div class="p-2.5 rounded-xl bg-surface-container-low border border-surface-variant">
