@@ -1,13 +1,23 @@
 <script setup lang="ts">
 import { useAuthStore } from '~/stores/useAuthStore'
 import { useFocusStore } from '~/stores/useFocusStore'
+import { useTaskStore } from '~/stores/useTaskStore'
 import { useDocumentPiP } from '~/composables/useDocumentPiP'
 import { useUpstashStatus } from '~/composables/useUpstashStatus'
 import { useProductTour } from '~/composables/useProductTour'
+import { useAmbientAudio } from '~/composables/useAmbientAudio'
 
 const authStore = useAuthStore()
 const focusStore = useFocusStore()
+const taskStore = useTaskStore()
 const { startTour } = useProductTour()
+const {
+  selectedPreset: ambientPreset,
+  isPlaying: isAmbientPlaying,
+  play: playAmbient,
+  pause: pauseAmbient,
+  setPreset: setAmbientPreset
+} = useAmbientAudio()
 const router = useRouter()
 const route = useRoute()
 const { pipWindow, isSupported, togglePiP } = useDocumentPiP()
@@ -17,7 +27,7 @@ const {
   sendTestPush,
   isPermissionGranted
 } = useAudioNotification()
-const { isConnected: isRedisConnected, latency: redisLatency } = useUpstashStatus()
+const { isConnected: isRedisConnected } = useUpstashStatus()
 const { isDark, toggle: toggleColorMode } = useColorMode()
 
 const isProfileMenuOpen = ref(false)
@@ -25,6 +35,54 @@ const isTestingPush = ref(false)
 const profileTriggerRef = ref<HTMLButtonElement | null>(null)
 const profilePopoverRef = ref<HTMLElement | null>(null)
 const profilePopoverStyle = ref<Record<string, string>>({})
+const pulseTriggerRef = ref<HTMLButtonElement | null>(null)
+const pulsePopoverRef = ref<HTMLElement | null>(null)
+const pulsePopoverStyle = ref<Record<string, string>>({})
+
+// Daily progress ring: 50% weight from focus minutes (goal 60m) + 50% from tasks done today (goal 5)
+const dailyProgressRatio = computed(() => {
+  const focusRatio = Math.min(1, focusStore.todayFocusMinutes / 60)
+  const doneRatio = Math.min(1, taskStore.todayCompletedCount / 5)
+  const combined = focusRatio * 0.5 + doneRatio * 0.5
+  return Math.max(combined, (focusStore.todayFocusMinutes > 0 || taskStore.todayCompletedCount > 0) ? 0.12 : 0)
+})
+const RING_CIRCUMFERENCE = 56.55
+const dailyRingDashoffset = computed(() =>
+  Math.round((RING_CIRCUMFERENCE * (1 - dailyProgressRatio.value)) * 10) / 10
+)
+
+function onPulseBeforeToggle(event: Event) {
+  const toggleEvent = event as ToggleEvent
+  if (toggleEvent.newState !== 'open') return
+  const trigger = pulseTriggerRef.value
+  if (!trigger || typeof window === 'undefined') return
+  const rect = trigger.getBoundingClientRect()
+  pulsePopoverStyle.value = {
+    top: `${Math.round(rect.bottom + 8)}px`,
+    left: `${Math.max(12, Math.round(rect.left))}px`,
+    right: 'auto',
+    bottom: 'auto'
+  }
+}
+
+function closePulsePopover() {
+  const el = pulsePopoverRef.value as (HTMLElement & { hidePopover?: () => void }) | null
+  try {
+    el?.hidePopover?.()
+  } catch {
+    // Popover may already be closed.
+  }
+}
+
+function handleToggleAmbientQuick() {
+  if (isAmbientPlaying.value) {
+    pauseAmbient()
+  } else if (ambientPreset.value === 'off') {
+    setAmbientPreset('brown', true).catch(() => {})
+  } else {
+    playAmbient().catch(() => {})
+  }
+}
 
 interface NavItem {
   label: string
@@ -132,30 +190,89 @@ onMounted(() => {
     :class="hasStickyFocusBar ? 'md:pt-safe' : 'pt-safe'"
   >
     <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2 md:gap-4">
-      <!-- Brand + Compact Sync Indicator -->
-      <NuxtLink to="/" class="order-1 flex items-center gap-2 min-w-0 shrink-0 group">
-        <img
-          src="/favicon.svg"
-          alt="NeuralFlow"
-          width="28"
-          height="28"
-          class="w-7 h-7 rounded-lg shrink-0 shadow-xs"
-        />
-        <span class="text-sm font-bold text-primary tracking-tight truncate">NeuralFlow</span>
-        <span
-          class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[11px] font-semibold border transition-all"
-          :class="isRedisConnected ? 'bg-status-online-surface border-status-online/40 text-status-online' : 'bg-status-warn-surface border-status-warn/40 text-status-warn'"
-          :title="isRedisConnected ? `Upstash Redis Connected (${redisLatency !== null ? redisLatency + 'ms latency' : 'active'})` : 'Upstash disconnected (local memory fallback)'"
+      <!-- Left: Daily Pulse Pill (Mobile & Desktop) — clean, no logo clutter -->
+      <div class="order-1 flex items-center gap-2 min-w-0 shrink-0">
+        <button
+          ref="pulseTriggerRef"
+          type="button"
+          popovertarget="daily-pulse-popover"
+          class="inline-flex items-center gap-2 pl-2 pr-3 py-1 min-h-9 rounded-full bg-surface-container-low border border-surface-variant hover:border-primary/40 active:scale-[0.98] transition-all text-xs font-semibold text-on-surface"
+          title="Progres fokus & task hari ini"
+          aria-label="Progres hari ini"
         >
+          <svg class="w-[18px] h-[18px] -rotate-90 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" class="text-surface-variant" stroke-width="3" />
+            <circle
+              cx="12"
+              cy="12"
+              r="9"
+              fill="none"
+              stroke="currentColor"
+              class="text-status-online transition-all duration-500"
+              stroke-width="3"
+              :stroke-dasharray="RING_CIRCUMFERENCE"
+              :stroke-dashoffset="dailyRingDashoffset"
+              stroke-linecap="round"
+            />
+          </svg>
+          <span class="font-mono font-bold">{{ focusStore.todayFocusMinutes }}m</span>
+          <span class="text-outline" aria-hidden="true">·</span>
+          <span class="text-status-online font-bold">{{ taskStore.todayCompletedCount }} done</span>
           <span
-            class="w-1.5 h-1.5 rounded-full transition-colors"
-            :class="isRedisConnected ? 'bg-status-online' : 'bg-status-warn'"
+            v-if="!isRedisConnected"
+            class="w-1.5 h-1.5 rounded-full bg-status-warn shrink-0"
+            title="Offline (tersimpan lokal)"
           />
-          <span class="hidden lg:inline">
-            {{ isRedisConnected ? 'Synced' : 'Offline' }}
-          </span>
-        </span>
-      </NuxtLink>
+        </button>
+
+        <!-- Daily Pulse Summary Popover -->
+        <div
+          id="daily-pulse-popover"
+          ref="pulsePopoverRef"
+          popover="auto"
+          :style="pulsePopoverStyle"
+          @beforetoggle="onPulseBeforeToggle"
+          class="native-popover m-0 fixed w-64 max-w-[calc(100vw-1.5rem)] bg-surface-bright rounded-2xl border border-surface-variant shadow-2xl p-3.5 text-on-surface"
+        >
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Today's Pulse</span>
+            <span
+              class="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+              :class="isRedisConnected ? 'bg-status-online-surface text-status-online' : 'bg-status-warn-surface text-status-warn'"
+            >
+              {{ isRedisConnected ? 'Synced' : 'Offline' }}
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 mb-3">
+            <div class="p-2.5 rounded-xl bg-surface-container-low border border-surface-variant">
+              <div class="text-lg font-extrabold font-mono text-primary leading-tight">
+                {{ focusStore.todayFocusMinutes }}m
+              </div>
+              <div class="text-[11px] text-on-surface-variant mt-0.5">
+                {{ focusStore.todaySessionsCount }} sesi fokus
+              </div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-surface-container-low border border-surface-variant">
+              <div class="text-lg font-extrabold font-mono text-status-online leading-tight">
+                {{ taskStore.todayCompletedCount }}
+              </div>
+              <div class="text-[11px] text-on-surface-variant mt-0.5">
+                Task kelar hari ini
+              </div>
+            </div>
+          </div>
+
+          <NuxtLink
+            to="/execute"
+            @click="closePulsePopover"
+            class="w-full py-2 px-3 rounded-xl bg-primary text-on-primary text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-primary-container transition-colors"
+          >
+            <Icon name="material-symbols:bolt" class="text-[16px]" aria-hidden="true" />
+            <span>{{ focusStore.isRunning ? 'Lihat Sesi Fokus' : 'Mulai Fokus' }}</span>
+          </NuxtLink>
+        </div>
+      </div>
 
       <!-- Top Navigation Pill (Desktop only; mobile uses thumb-zone Bottom Tab Bar) -->
       <nav
@@ -178,7 +295,27 @@ onMounted(() => {
       </nav>
 
       <!-- Right Compact Utility Icons -->
-      <div class="order-2 md:order-3 flex items-center gap-1 shrink-0">
+      <div class="order-2 md:order-3 flex items-center gap-1.5 shrink-0">
+        <!-- Ambient Sound 1-Tap Equalizer Toggle -->
+        <button
+          type="button"
+          @click="handleToggleAmbientQuick"
+          class="min-h-9 min-w-9 px-2 rounded-xl border transition-all flex items-center justify-center active:scale-95"
+          :class="isAmbientPlaying
+            ? 'bg-primary/12 border-primary/30 text-primary'
+            : 'bg-surface-container-low border-surface-variant text-on-surface-variant hover:text-primary'"
+          :title="isAmbientPlaying ? 'Pause ambient sound' : 'Play ambient focus sound'"
+          :aria-label="isAmbientPlaying ? 'Pause ambient sound' : 'Play ambient focus sound'"
+          :aria-pressed="isAmbientPlaying"
+        >
+          <span v-if="isAmbientPlaying" class="nav-eq" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </span>
+          <Icon v-else name="material-symbols:headphones" class="text-[18px]" aria-hidden="true" />
+        </button>
+
         <!-- Document Picture-in-Picture Focus Anchor Trigger -->
         <button
           v-if="isSupported"
@@ -191,10 +328,10 @@ onMounted(() => {
           <Icon name="material-symbols:picture-in-picture-alt" class="text-[18px]" aria-hidden="true" />
         </button>
 
-        <!-- Colour scheme toggle -->
+        <!-- Colour scheme toggle (Desktop inline; mobile available inside Profile popover) -->
         <button
           @click="toggleColorMode"
-          class="p-1.5 min-h-9 min-w-9 text-on-surface-variant hover:bg-surface-container-low hover:text-primary rounded-lg transition-colors flex items-center justify-center"
+          class="hidden sm:flex p-1.5 min-h-9 min-w-9 text-on-surface-variant hover:bg-surface-container-low hover:text-primary rounded-lg transition-colors items-center justify-center"
           :aria-label="isDark ? 'Switch to light theme' : 'Switch to dark theme'"
           :aria-pressed="isDark"
         >
@@ -302,6 +439,16 @@ onMounted(() => {
               </button>
               <button
                 type="button"
+                @click="toggleColorMode"
+                class="flex sm:hidden items-center justify-between gap-3 w-full px-3 py-2 rounded-xl text-sm font-medium text-on-surface hover:bg-surface-container-low transition-colors"
+              >
+                <span class="flex items-center gap-3">
+                  <Icon :name="isDark ? 'material-symbols:light-mode' : 'material-symbols:dark-mode'" class="text-[20px] text-primary" aria-hidden="true" />
+                  <span>{{ isDark ? 'Light Mode' : 'Dark Mode' }}</span>
+                </span>
+              </button>
+              <button
+                type="button"
                 @click="handleReplayTour"
                 class="flex items-center gap-3 w-full px-3 py-2 rounded-xl text-sm font-medium text-on-surface hover:bg-surface-container-low transition-colors"
               >
@@ -340,6 +487,44 @@ onMounted(() => {
   .native-popover:popover-open {
     opacity: 0;
     transform: scale(0.96) translateY(-4px);
+  }
+}
+
+.nav-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 13px;
+}
+
+.nav-eq span {
+  width: 2.5px;
+  border-radius: 2px;
+  background: currentColor;
+  animation: navEqBounce 1.1s ease-in-out infinite;
+}
+
+.nav-eq span:nth-child(1) {
+  height: 6px;
+  animation-delay: 0s;
+}
+
+.nav-eq span:nth-child(2) {
+  height: 12px;
+  animation-delay: 0.2s;
+}
+
+.nav-eq span:nth-child(3) {
+  height: 8px;
+  animation-delay: 0.4s;
+}
+
+@keyframes navEqBounce {
+  0%, 100% {
+    transform: scaleY(0.42);
+  }
+  50% {
+    transform: scaleY(1);
   }
 }
 </style>

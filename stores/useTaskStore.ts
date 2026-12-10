@@ -5,13 +5,47 @@ import { useOfflineQueue, isNetworkOfflineError } from '~/composables/useOffline
 import type { TaskItem, QuadrantType } from '~/types/task'
 
 const TASKS_CACHE_KEY = 'neuralflow_tasks_cache_v1'
+const DAILY_DONE_KEY = 'neuralflow_daily_done_v1'
 
 export const useTaskStore = defineStore('tasks', () => {
   const { apiFetch } = useApi()
   const offlineQueue = useOfflineQueue()
   const tasks = ref<TaskItem[]>([])
+  const todayCompletedCount = ref<number>(0)
 
   const isLoading = ref(false)
+
+  function getLocalDateKey(): string {
+    const now = new Date()
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  }
+
+  function hydrateTodayDoneCount() {
+    if (!import.meta.client) return
+    try {
+      const raw = localStorage.getItem(DAILY_DONE_KEY)
+      if (!raw) return
+      const parsed = JSON.parse(raw) as { date?: string; count?: number }
+      if (parsed.date === getLocalDateKey()) {
+        todayCompletedCount.value = Math.max(0, Number(parsed.count) || 0)
+      }
+    } catch {
+      // Ignore malformed storage.
+    }
+  }
+
+  function updateTodayDoneCount(delta: number) {
+    todayCompletedCount.value = Math.max(0, todayCompletedCount.value + delta)
+    if (!import.meta.client) return
+    try {
+      localStorage.setItem(DAILY_DONE_KEY, JSON.stringify({
+        date: getLocalDateKey(),
+        count: todayCompletedCount.value
+      }))
+    } catch {
+      // Ignore storage errors.
+    }
+  }
 
   function readCachedTasks(): TaskItem[] | null {
     if (!import.meta.client) return null
@@ -118,6 +152,7 @@ export const useTaskStore = defineStore('tasks', () => {
     const task = tasks.value.find(t => t.id === taskId)
     if (task) {
       task.completed = !task.completed
+      updateTodayDoneCount(task.completed ? 1 : -1)
       writeCachedTasks(tasks.value)
       try {
         await apiFetch(`/api/tasks/${taskId}`, {
@@ -228,6 +263,7 @@ export const useTaskStore = defineStore('tasks', () => {
   // arrives in a single call via /api/bootstrap from plugins/auth.client.ts.
   if (import.meta.client) {
     offlineQueue.bindAutoFlush(flushOfflineQueue)
+    hydrateTodayDoneCount()
     const path = window.location.pathname
     if (path !== '/login' && path !== '/register') {
       const cached = readCachedTasks()
@@ -246,6 +282,7 @@ export const useTaskStore = defineStore('tasks', () => {
     delegateTasks,
     eliminateTasks,
     completedTasks,
+    todayCompletedCount,
     fetchTasks,
     hydrateFromBootstrap,
     flushOfflineQueue,
