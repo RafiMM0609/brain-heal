@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { defineAsyncComponent } from 'vue'
 import AppHeader from '~/components/common/AppHeader.vue'
-import StickyFocusHeader from '~/components/common/StickyFocusHeader.vue'
 import { useFocusStore } from '~/stores/useFocusStore'
 import { useTaskStore } from '~/stores/useTaskStore'
 import { useDistractionStore } from '~/stores/useDistractionStore'
@@ -134,7 +133,6 @@ onUnmounted(() => {
     <div class="flex-1 flex flex-col min-h-[100dvh] overflow-hidden relative">
       <!-- Sticky Top Header Container -->
       <div class="sticky top-0 z-30 w-full shrink-0">
-        <StickyFocusHeader />
         <AppHeader />
       </div>
 

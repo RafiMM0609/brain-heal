@@ -102,11 +102,6 @@ function isLinkActive(path: string): boolean {
   return route.path.startsWith(path)
 }
 
-const hasStickyFocusBar = computed(() =>
-  route.path !== '/execute'
-  && (focusStore.isRunning || focusStore.elapsedSeconds > 0 || Boolean(focusStore.activeTaskTitle))
-)
-
 function positionProfilePopover() {
   const trigger = profileTriggerRef.value
   if (!trigger || typeof window === 'undefined') return
@@ -186,8 +181,7 @@ onMounted(() => {
 
 <template>
   <header
-    class="bg-surface shadow-xs w-full px-3 sm:px-5 py-2 border-b border-surface-variant"
-    :class="hasStickyFocusBar ? 'md:pt-safe' : 'pt-safe'"
+    class="bg-surface shadow-xs w-full px-3 sm:px-5 py-2 pt-safe border-b border-surface-variant"
   >
     <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2 md:gap-4">
       <!-- Left: Daily Pulse Pill (Mobile & Desktop) — clean, no logo clutter -->
