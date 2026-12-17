@@ -1,11 +1,22 @@
 // NeuralFlow Service Worker - Instant App Shell (SWR), Asset Cache & Web Push
 
 const CACHE_PREFIX = 'neuralflow-'
-const SHELL_CACHE = `${CACHE_PREFIX}shell-v4`
-const ASSET_CACHE = `${CACHE_PREFIX}assets-v4`
+const SHELL_CACHE = `${CACHE_PREFIX}shell-v5`
+const ASSET_CACHE = `${CACHE_PREFIX}assets-v5`
 const ACTIVE_CACHES = new Set([SHELL_CACHE, ASSET_CACHE])
 const APP_SHELL_URL = '/'
 const MAX_ASSET_CACHE_ENTRIES = 60
+
+async function notifyClientsNewBuild() {
+  try {
+    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    for (const client of clients) {
+      client.postMessage({ type: 'NEURALFLOW_NEW_BUILD' })
+    }
+  } catch {
+    // Ignore client messaging errors.
+  }
+}
 
 async function trimAssetCache(cache) {
   try {
@@ -48,11 +59,22 @@ function isHtmlResponse(response) {
   return response.ok && response.type === 'basic' && ct.includes('text/html')
 }
 
-async function revalidateAppShell(cache) {
+async function revalidateAppShell(cache, cachedShellForCompare) {
   try {
     const fresh = await fetch(APP_SHELL_URL, { cache: 'no-cache' })
     if (isHtmlResponse(fresh)) {
+      const freshForCompare = cachedShellForCompare ? fresh.clone() : null
       await cache.put(APP_SHELL_URL, fresh.clone())
+
+      if (cachedShellForCompare && freshForCompare) {
+        const [oldHtml, newHtml] = await Promise.all([
+          cachedShellForCompare.text().catch(() => ''),
+          freshForCompare.text().catch(() => '')
+        ])
+        if (oldHtml && newHtml && oldHtml !== newHtml) {
+          await notifyClientsNewBuild()
+        }
+      }
     }
     return fresh
   } catch {
@@ -76,14 +98,14 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) =>
-        Promise.all(
-          keys
-            .filter((key) => key.startsWith(CACHE_PREFIX) && !ACTIVE_CACHES.has(key))
-            .map((key) => caches.delete(key))
-        )
-      )
-      .then(() => self.clients.claim())
+      .then(async (keys) => {
+        const staleKeys = keys.filter((key) => key.startsWith(CACHE_PREFIX) && !ACTIVE_CACHES.has(key))
+        await Promise.all(staleKeys.map((key) => caches.delete(key)))
+        await self.clients.claim()
+        if (staleKeys.length > 0) {
+          await notifyClientsNewBuild()
+        }
+      })
   )
 })
 
@@ -120,12 +142,13 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  // 2. HTML Navigations: Instant App Shell (Stale-While-Revalidate)
+  // 2. HTML Navigations: Instant App Shell (Stale-While-Revalidate + auto-notify on new deploy)
   if (request.mode === 'navigate') {
     event.respondWith(
       caches.open(SHELL_CACHE).then(async (cache) => {
         const cachedShell = await cache.match(APP_SHELL_URL)
-        const networkPromise = revalidateAppShell(cache)
+        const cachedShellForCompare = cachedShell ? cachedShell.clone() : null
+        const networkPromise = revalidateAppShell(cache, cachedShellForCompare)
 
         if (cachedShell) {
           event.waitUntil(networkPromise)
