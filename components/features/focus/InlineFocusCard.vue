@@ -3,6 +3,7 @@ import { useFocusStore } from '~/stores/useFocusStore'
 import { useTaskStore } from '~/stores/useTaskStore'
 import { useAmbientAudio } from '~/composables/useAmbientAudio'
 import { useMicroDelight } from '~/composables/useMicroDelight'
+import MiniFocusCompanion from '~/components/features/focus/MiniFocusCompanion.vue'
 
 const focusStore = useFocusStore()
 const taskStore = useTaskStore()
@@ -95,9 +96,11 @@ function handleTogglePlay() {
     class="zeroman-edge relative overflow-hidden rounded-2xl bg-surface-container-low border border-surface-variant p-3.5 sm:p-4 transition-all duration-300"
     :class="{ 'focus-card-living': focusStore.isRunning }"
   >
-    <!-- Top Row: Live Status / Mode Pills & Compact Controls -->
+    <!-- Top Row: Mini Buddy + Live Status / Mode Pills & Compact Controls -->
     <div class="flex items-center justify-between gap-2 mb-2.5">
       <div class="flex items-center gap-1.5 min-w-0">
+        <MiniFocusCompanion />
+
         <!-- Status Indicator when Running / Paused -->
         <span
           v-if="focusStore.isRunning || focusStore.elapsedSeconds > 0"
