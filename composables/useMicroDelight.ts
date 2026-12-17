@@ -14,6 +14,14 @@ export interface ActivityDayCell {
   isToday: boolean
 }
 
+export type BreathCuePhase = 'inhale' | 'hold' | 'exhale'
+
+export interface FloatingXpOptions {
+  x?: number
+  y?: number
+  label?: string
+}
+
 const SOUND_FX_KEY = 'neuralflow_sound_fx_v1'
 const ACTIVITY_LOG_KEY = 'neuralflow_activity_log_v1'
 const DAY_LABELS_ID = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'] as const
@@ -76,7 +84,14 @@ function getAudioContext(): AudioContext | null {
   return sharedAudioCtx
 }
 
-function playTone(freq: number, endFreq: number, durationSec: number, gainPeak: number, delaySec = 0) {
+function playTone(
+  freq: number,
+  endFreq: number,
+  durationSec: number,
+  gainPeak: number,
+  delaySec = 0,
+  attackSec = 0.012
+) {
   if (!soundFxEnabled.value) return
   const ctx = getAudioContext()
   if (!ctx) return
@@ -90,8 +105,9 @@ function playTone(freq: number, endFreq: number, durationSec: number, gainPeak: 
       osc.frequency.exponentialRampToValueAtTime(endFreq, now + durationSec)
     }
 
+    const safeAttack = Math.min(attackSec, durationSec * 0.45)
     gain.gain.setValueAtTime(0.0001, now)
-    gain.gain.linearRampToValueAtTime(gainPeak, now + 0.012)
+    gain.gain.linearRampToValueAtTime(gainPeak, now + safeAttack)
     gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec)
 
     osc.connect(gain)
@@ -174,6 +190,89 @@ export function useMicroDelight() {
       playTone(440, 620, 0.07, 0.045, 0)
     } else {
       playTone(520, 360, 0.07, 0.04, 0)
+    }
+  }
+
+  function playComboSound(comboCount: number) {
+    const clamped = Math.max(1, Math.min(6, Math.floor(Number.isFinite(comboCount) ? comboCount : 1)))
+    const pitchScale = Math.pow(2, ((clamped - 1) * 1.5) / 12)
+    playTone(587.33 * pitchScale, 587.33 * pitchScale, 0.1, 0.055, 0)
+    playTone(880 * pitchScale, 932.33 * pitchScale, 0.16, 0.055, 0.07)
+    if (clamped >= 3) {
+      playTone(1174.66 * pitchScale, 1174.66 * pitchScale, 0.15, 0.04, 0.135)
+    }
+  }
+
+  function playLevelUpSound() {
+    // Celebratory warm arpeggio (C5 -> E5 -> G5 -> C6)
+    playTone(523.25, 523.25, 0.12, 0.055, 0)
+    playTone(659.25, 659.25, 0.12, 0.055, 0.085)
+    playTone(783.99, 783.99, 0.13, 0.058, 0.17)
+    playTone(1046.5, 1046.5, 0.28, 0.065, 0.255)
+  }
+
+  function playPetPurrSound() {
+    // Soft warm purr hum followed by a tiny playful upward chirp
+    playTone(260, 310, 0.08, 0.032, 0, 0.018)
+    playTone(620, 780, 0.09, 0.038, 0.065, 0.015)
+  }
+
+  function playBreathCue(phase: BreathCuePhase) {
+    if (phase === 'inhale') {
+      playTone(220, 293.66, 0.45, 0.024, 0, 0.09)
+    } else if (phase === 'hold') {
+      playTone(293.66, 293.66, 0.35, 0.018, 0, 0.08)
+    } else {
+      playTone(293.66, 196, 0.5, 0.022, 0, 0.09)
+    }
+  }
+
+  function spawnFloatingXp(xp: number, options?: FloatingXpOptions) {
+    if (typeof window === 'undefined' || typeof document === 'undefined' || !document.body) return
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    const text = options?.label ?? (xp > 0 ? `+${Math.round(xp)} XP` : '')
+    if (!text) return
+
+    const cx = options?.x ?? window.innerWidth * 0.5
+    const cy = options?.y ?? window.innerHeight * 0.36
+    const isAurora = xp >= 30
+    const pill = document.createElement('span')
+    pill.setAttribute('aria-hidden', 'true')
+    pill.dataset.floatingXp = 'true'
+    pill.textContent = text
+    pill.style.cssText = [
+      'position:fixed',
+      `left:${cx}px`,
+      `top:${cy}px`,
+      'transform:translate(-50%, -50%)',
+      'padding:4px 10px',
+      'border-radius:999px',
+      'font-size:12px',
+      'font-weight:700',
+      'letter-spacing:0.02em',
+      'line-height:1.2',
+      'white-space:nowrap',
+      'background:rgba(25,20,16,0.94)',
+      `border:1px solid ${isAurora ? 'rgba(0,255,157,0.55)' : 'rgba(212,165,116,0.6)'}`,
+      `color:${isAurora ? '#00ff9d' : '#d4a574'}`,
+      'box-shadow:0 6px 20px rgba(0,0,0,0.45)',
+      'pointer-events:none',
+      'z-index:9999'
+    ].join(';')
+    document.body.appendChild(pill)
+
+    if (typeof pill.animate === 'function') {
+      const anim = pill.animate(
+        [
+          { transform: 'translate(-50%, -50%) scale(0.92)', opacity: 0 },
+          { transform: 'translate(-50%, -62%) scale(1)', opacity: 1, offset: 0.18 },
+          { transform: 'translate(-50%, calc(-50% - 36px)) scale(0.96)', opacity: 0 }
+        ],
+        { duration: 750, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+      )
+      anim.onfinish = () => pill.remove()
+    } else {
+      setTimeout(() => pill.remove(), 750)
     }
   }
 
@@ -263,7 +362,12 @@ export function useMicroDelight() {
     playCompleteSound,
     playAddSound,
     playToggleTimerSound,
+    playComboSound,
+    playLevelUpSound,
+    playPetPurrSound,
+    playBreathCue,
     spawnParticleBurst,
+    spawnFloatingXp,
     recordActivity
   }
 }

@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { useApi } from '~/composables/useApi'
 import { useAudioNotification } from '~/composables/useAudioNotification'
 import { useMicroDelight } from '~/composables/useMicroDelight'
+import { useStudyProgression, type XpAwardResult } from '~/composables/useStudyProgression'
 import type { FocusMode, FocusSession } from '~/types/focus'
 
 export const useFocusStore = defineStore('focus', () => {
@@ -12,6 +13,8 @@ export const useFocusStore = defineStore('focus', () => {
   // the focus header for visitors without a session.
   const activeTaskId = ref<string | null>(null)
   const activeTaskTitle = ref<string>('')
+  const studyIntent = ref<string>('')
+  const lastSessionReward = ref<XpAwardResult | null>(null)
 
   const mode = ref<FocusMode>('work')
   const durationSeconds = ref<number>(25 * 60) // 25 minutes default
@@ -35,9 +38,14 @@ export const useFocusStore = defineStore('focus', () => {
     }
   }
 
+  function setStudyIntent(intent: string) {
+    studyIntent.value = intent.trim()
+  }
+
   function closeMentalClosure() {
     isMentalClosureOpen.value = false
     closureTaskData.value = null
+    lastSessionReward.value = null
   }
 
   const energyPoints = ref<number>(0)
@@ -369,7 +377,13 @@ export const useFocusStore = defineStore('focus', () => {
     if (isWorkSession) {
       const ptsToAdd = mode.value === 'work' ? 2 : 1
       addEnergyPoints(ptsToAdd)
-      recordCompletedFocusMinutes(durationSeconds.value / 60)
+      const completedMinutes = Math.max(1, Math.round(durationSeconds.value / 60))
+      recordCompletedFocusMinutes(completedMinutes)
+      try {
+        lastSessionReward.value = useStudyProgression().awardSessionXp(completedMinutes)
+      } catch {
+        lastSessionReward.value = null
+      }
     }
 
     const notificationTitle = isWorkSession
@@ -448,6 +462,8 @@ export const useFocusStore = defineStore('focus', () => {
   return {
     activeTaskId,
     activeTaskTitle,
+    studyIntent,
+    lastSessionReward,
     mode,
     durationSeconds,
     elapsedSeconds,
@@ -469,6 +485,7 @@ export const useFocusStore = defineStore('focus', () => {
     fetchSession,
     hydrateFromBootstrap: applySessionPayload,
     setFocusTask,
+    setStudyIntent,
     updateElapsedFromWallClock,
     startTimer,
     pauseTimer,

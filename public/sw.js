@@ -1,8 +1,8 @@
 // NeuralFlow Service Worker - Instant App Shell (SWR), Asset Cache & Web Push
 
 const CACHE_PREFIX = 'neuralflow-'
-const SHELL_CACHE = `${CACHE_PREFIX}shell-v5`
-const ASSET_CACHE = `${CACHE_PREFIX}assets-v5`
+const SHELL_CACHE = `${CACHE_PREFIX}shell-v6`
+const ASSET_CACHE = `${CACHE_PREFIX}assets-v6`
 const ACTIVE_CACHES = new Set([SHELL_CACHE, ASSET_CACHE])
 const APP_SHELL_URL = '/'
 const MAX_ASSET_CACHE_ENTRIES = 60

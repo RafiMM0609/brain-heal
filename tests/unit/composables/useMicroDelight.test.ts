@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import {
   computeActivityLevel,
   computeStreak,
@@ -9,6 +9,11 @@ import {
 describe('useMicroDelight', () => {
   beforeEach(() => {
     localStorage.clear()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    document.querySelectorAll('[data-floating-xp="true"]').forEach(el => el.remove())
   })
 
   it('computes 0..3 heatmap activity levels accurately', () => {
@@ -55,5 +60,65 @@ describe('useMicroDelight', () => {
     const before = soundFxEnabled.value
     toggleSoundFx()
     expect(soundFxEnabled.value).toBe(!before)
+    // Restore soundFxEnabled to true for subsequent tests
+    if (!soundFxEnabled.value) toggleSoundFx()
+  })
+
+  it('spawns a floating XP pill with custom or default label and respects reduced motion', () => {
+    const { spawnFloatingXp } = useMicroDelight()
+
+    const matchMediaSpy = vi.spyOn(window, 'matchMedia').mockReturnValue({
+      matches: false
+    } as MediaQueryList)
+
+    spawnFloatingXp(25, { x: 120, y: 200 })
+    let pills = document.querySelectorAll('[data-floating-xp="true"]')
+    expect(pills).toHaveLength(1)
+    expect(pills[0].textContent).toBe('+25 XP')
+
+    spawnFloatingXp(30, { label: '+30 XP · x1.5' })
+    pills = document.querySelectorAll('[data-floating-xp="true"]')
+    expect(pills).toHaveLength(2)
+    expect(pills[1].textContent).toBe('+30 XP · x1.5')
+
+    // Zero XP without label does not spawn a pill
+    spawnFloatingXp(0)
+    expect(document.querySelectorAll('[data-floating-xp="true"]')).toHaveLength(2)
+
+    // Reduced motion prevents spawning new pills
+    matchMediaSpy.mockReturnValue({ matches: true } as MediaQueryList)
+    spawnFloatingXp(50)
+    expect(document.querySelectorAll('[data-floating-xp="true"]')).toHaveLength(2)
+  })
+
+  it('invokes new Web Audio micro-delight cues safely and respects soundFxEnabled', () => {
+    const {
+      soundFxEnabled,
+      playComboSound,
+      playLevelUpSound,
+      playPetPurrSound,
+      playBreathCue
+    } = useMicroDelight()
+
+    soundFxEnabled.value = true
+    expect(() => {
+      playComboSound(1)
+      playComboSound(3)
+      playComboSound(9)
+      playLevelUpSound()
+      playPetPurrSound()
+      playBreathCue('inhale')
+      playBreathCue('hold')
+      playBreathCue('exhale')
+    }).not.toThrow()
+
+    soundFxEnabled.value = false
+    expect(() => {
+      playComboSound(4)
+      playLevelUpSound()
+      playPetPurrSound()
+      playBreathCue('inhale')
+    }).not.toThrow()
+    soundFxEnabled.value = true
   })
 })

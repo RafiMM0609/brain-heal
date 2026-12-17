@@ -3,22 +3,28 @@ import { useFocusStore } from '~/stores/useFocusStore'
 import { useTaskStore } from '~/stores/useTaskStore'
 import { useAmbientAudio } from '~/composables/useAmbientAudio'
 import { useMicroDelight } from '~/composables/useMicroDelight'
+import { useStudyProgression } from '~/composables/useStudyProgression'
 import MiniFocusCompanion from '~/components/features/focus/MiniFocusCompanion.vue'
+import StudyPresetPicker from '~/components/features/focus/StudyPresetPicker.vue'
 
 const focusStore = useFocusStore()
 const taskStore = useTaskStore()
 const { playToggleTimerSound } = useMicroDelight()
+const {
+  level,
+  rankTitle,
+  comboCount,
+  comboMultiplier,
+  lastLevelUp,
+  dismissLevelUp
+} = useStudyProgression()
 const {
   selectedPreset: ambientPreset,
   play: playAmbient,
   pause: pauseAmbient
 } = useAmbientAudio()
 
-const modeOptions = [
-  { key: 'work', label: '25m', minutes: 25 },
-  { key: 'quickWork', label: '15m', minutes: 15 },
-  { key: 'shortBreak', label: '5m', minutes: 5 }
-] as const
+const isIdle = computed(() => !focusStore.isRunning && focusStore.elapsedSeconds === 0)
 
 const isBreakMode = computed(() =>
   focusStore.mode === 'shortBreak' || focusStore.mode === 'longBreak'
@@ -32,6 +38,28 @@ const statusLabel = computed(() => {
     return 'Paused'
   }
   return isBreakMode.value ? 'Break Ready' : 'Ready'
+})
+
+let levelUpDismissTimer: ReturnType<typeof setTimeout> | null = null
+
+watch(lastLevelUp, (val) => {
+  if (levelUpDismissTimer) {
+    clearTimeout(levelUpDismissTimer)
+    levelUpDismissTimer = null
+  }
+  if (val) {
+    levelUpDismissTimer = setTimeout(() => {
+      dismissLevelUp()
+      levelUpDismissTimer = null
+    }, 7000)
+  }
+}, { immediate: true })
+
+onUnmounted(() => {
+  if (levelUpDismissTimer) {
+    clearTimeout(levelUpDismissTimer)
+    levelUpDismissTimer = null
+  }
 })
 
 const taskPickerTriggerRef = ref<HTMLButtonElement | null>(null)
@@ -96,48 +124,65 @@ function handleTogglePlay() {
     class="zeroman-edge relative overflow-hidden rounded-2xl bg-surface-container-low border border-surface-variant p-3.5 sm:p-4 transition-all duration-300"
     :class="{ 'focus-card-living': focusStore.isRunning }"
   >
-    <!-- Top Row: Mini Buddy + Live Status / Mode Pills & Compact Controls -->
+    <!-- Sleek 1-Line Level Up Celebration Banner (tap to dismiss) -->
+    <Transition name="banner-pop">
+      <button
+        v-if="lastLevelUp"
+        type="button"
+        @click="dismissLevelUp()"
+        class="w-full mb-2.5 px-2.5 py-1.5 rounded-xl bg-status-online-surface border border-status-online/45 text-status-online flex items-center justify-between gap-2 text-xs font-bold transition-all active:scale-95 cursor-pointer text-left"
+        aria-label="Dismiss level up celebration"
+      >
+        <span class="inline-flex items-center gap-1.5 min-w-0 truncate">
+          <Icon name="material-symbols:bolt" class="text-[15px] shrink-0" aria-hidden="true" />
+          <span class="truncate">Level Up! Lv.{{ lastLevelUp.level }} {{ lastLevelUp.title }}</span>
+        </span>
+        <Icon name="material-symbols:close" class="text-[14px] opacity-75 shrink-0" aria-hidden="true" />
+      </button>
+    </Transition>
+
+    <!-- Top Row: Mini Buddy + Status / Intent / Rank / Combo & Utility Controls -->
     <div class="flex items-center justify-between gap-2 mb-2.5">
-      <div class="flex items-center gap-1.5 min-w-0">
+      <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
         <MiniFocusCompanion />
 
-        <!-- Status Indicator when Running / Paused -->
+        <!-- Live Status Pill (shows optional Study Intent tag while focusing/paused) -->
         <span
-          v-if="focusStore.isRunning || focusStore.elapsedSeconds > 0"
-          class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider"
+          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider shrink-0"
           :class="focusStore.isRunning
             ? 'bg-status-online-surface text-status-online'
             : 'bg-surface-container-high text-on-surface-variant'"
         >
           <span
-            class="w-1.5 h-1.5 rounded-full"
+            class="w-1.5 h-1.5 rounded-full shrink-0"
             :class="focusStore.isRunning ? 'bg-status-online animate-pulse' : 'bg-outline'"
             aria-hidden="true"
           />
           <span>{{ statusLabel }}</span>
+          <template v-if="focusStore.studyIntent && !isBreakMode && !isIdle">
+            <span class="opacity-50" aria-hidden="true">·</span>
+            <span class="text-primary normal-case tracking-normal">{{ focusStore.studyIntent }}</span>
+          </template>
         </span>
 
-        <!-- 1-Tap Duration Presets when Idle -->
-        <div
-          v-else
-          class="inline-flex items-center gap-1"
-          role="group"
-          aria-label="Timer duration"
+        <!-- Subtle Scholar Rank Indicator -->
+        <span
+          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/10 border border-primary/25 text-primary text-[11px] font-bold tracking-tight shrink-0"
+          :title="`Lv.${level} · ${rankTitle}`"
         >
-          <button
-            v-for="opt in modeOptions"
-            :key="opt.key"
-            type="button"
-            @click="focusStore.setMode(opt.key, opt.minutes)"
-            :aria-pressed="focusStore.mode === opt.key"
-            class="px-2 py-0.5 rounded-md text-[11px] font-bold transition-colors"
-            :class="focusStore.mode === opt.key
-              ? 'bg-surface-container-highest text-on-surface'
-              : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container'"
-          >
-            {{ opt.label }}
-          </button>
-        </div>
+          <span>Lv.{{ level }}</span>
+          <span class="hidden sm:inline opacity-80 font-semibold">· {{ rankTitle }}</span>
+        </span>
+
+        <!-- Crisp Live Combo Multiplier Pill -->
+        <span
+          v-if="comboCount >= 2"
+          class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-tertiary/15 border border-tertiary/40 text-tertiary text-[11px] font-mono font-extrabold tracking-tight shrink-0"
+          :title="`Combo ${comboCount} beruntun (x${comboMultiplier} XP)`"
+        >
+          <Icon name="material-symbols:bolt" class="text-[12px]" aria-hidden="true" />
+          <span>x{{ comboMultiplier }}</span>
+        </span>
       </div>
 
       <!-- Subtle Right Utility Controls -->
@@ -222,6 +267,16 @@ function handleTogglePlay() {
       </button>
     </div>
 
+    <!-- Idle Study Presets & 1-Tap Study Intent Chips -->
+    <StudyPresetPicker
+      v-if="isIdle"
+      :mode="focusStore.mode"
+      :durationSeconds="focusStore.durationSeconds"
+      :studyIntent="focusStore.studyIntent"
+      @select-preset="(mode, minutes) => focusStore.setMode(mode, minutes)"
+      @toggle-intent="focusStore.setStudyIntent"
+    />
+
     <!-- Active Task Row (Clickable Popover Quick Switcher) -->
     <div class="mt-2.5 pt-2 border-t border-surface-variant/60 flex items-center justify-between gap-2">
       <button
@@ -299,3 +354,16 @@ function handleTogglePlay() {
     </div>
   </section>
 </template>
+
+<style scoped>
+.banner-pop-enter-active,
+.banner-pop-leave-active {
+  transition: opacity 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.banner-pop-enter-from,
+.banner-pop-leave-to {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+</style>

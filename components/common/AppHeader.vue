@@ -7,17 +7,38 @@ import { useUpstashStatus } from '~/composables/useUpstashStatus'
 import { useProductTour } from '~/composables/useProductTour'
 import { useAmbientAudio } from '~/composables/useAmbientAudio'
 import { useMicroDelight } from '~/composables/useMicroDelight'
+import { useStudyProgression } from '~/composables/useStudyProgression'
+import { useToast } from '~/composables/useToast'
 
 const authStore = useAuthStore()
 const focusStore = useFocusStore()
 const taskStore = useTaskStore()
 const { startTour } = useProductTour()
+const { showToast } = useToast()
 const {
   soundFxEnabled,
   last7Days,
   currentStreak,
-  toggleSoundFx
+  toggleSoundFx,
+  playComboSound,
+  spawnParticleBurst
 } = useMicroDelight()
+const {
+  totalXp,
+  todayXp,
+  level: studyLevel,
+  rankTitle,
+  rankAccent,
+  rankProgressPercent,
+  xpToNextLevel,
+  comboCount,
+  comboMultiplier,
+  dailyQuests,
+  completedQuestsCount,
+  badges,
+  unlockedBadgesCount,
+  claimQuest
+} = useStudyProgression()
 const {
   selectedPreset: ambientPreset,
   isPlaying: isAmbientPlaying,
@@ -45,6 +66,38 @@ const profilePopoverStyle = ref<Record<string, string>>({})
 const pulseTriggerRef = ref<HTMLButtonElement | null>(null)
 const pulsePopoverRef = ref<HTMLElement | null>(null)
 const pulsePopoverStyle = ref<Record<string, string>>({})
+const pulseHubTab = ref<'pulse' | 'quests'>('pulse')
+
+const claimableQuestsCount = computed(() =>
+  dailyQuests.value.filter(q => q.canClaim).length
+)
+
+const rankAccentTextClass = computed(() => {
+  if (rankAccent.value === 'aurora') return 'text-status-online'
+  if (rankAccent.value === 'amber') return 'text-status-warn'
+  return 'text-primary'
+})
+
+const rankAccentBarClass = computed(() => {
+  if (rankAccent.value === 'aurora') return 'bg-status-online'
+  if (rankAccent.value === 'amber') return 'bg-status-warn'
+  return 'bg-primary'
+})
+
+function handleClaimQuest(questId: string, event?: MouseEvent) {
+  const origin = event
+    ? { x: event.clientX, y: event.clientY }
+    : undefined
+  const result = claimQuest(questId, origin)
+  if (result.gainedXp <= 0) return
+  playComboSound(3)
+  spawnParticleBurst(origin)
+  if (result.leveledUp) {
+    showToast(`Level Up! Lv.${result.newLevel} ${result.newRankTitle} (+${result.gainedXp} XP)`)
+  } else {
+    showToast(`Quest diklaim! +${result.gainedXp} XP`)
+  }
+}
 
 const isWorkSessionActive = computed(() =>
   focusStore.isRunning && (focusStore.mode === 'work' || focusStore.mode === 'quickWork')
@@ -248,23 +301,35 @@ onMounted(() => {
           <span class="text-outline" aria-hidden="true">·</span>
           <span class="text-status-online font-bold">{{ taskStore.todayCompletedCount }} done</span>
           <span
+            class="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-primary/15 text-primary border border-primary/25 leading-none shrink-0"
+            :title="`Lv.${studyLevel} · ${rankTitle}`"
+          >
+            Lv.{{ studyLevel }}
+          </span>
+          <span
+            v-if="claimableQuestsCount > 0"
+            class="w-2 h-2 rounded-full bg-status-online quest-ready-pulse shrink-0"
+            :title="`${claimableQuestsCount} Daily Quest siap diklaim!`"
+            aria-label="Daily quest siap diklaim"
+          />
+          <span
             v-if="!isRedisConnected"
             class="w-1.5 h-1.5 rounded-full bg-status-warn shrink-0"
             title="Offline (tersimpan lokal)"
           />
         </button>
 
-        <!-- Daily Pulse Summary Popover -->
+        <!-- Study Hub Popover -->
         <div
           id="daily-pulse-popover"
           ref="pulsePopoverRef"
           popover="auto"
           :style="pulsePopoverStyle"
           @beforetoggle="onPulseBeforeToggle"
-          class="native-popover m-0 fixed w-64 max-w-[calc(100vw-1.5rem)] bg-surface-bright rounded-2xl border border-surface-variant shadow-2xl p-3.5 text-on-surface"
+          class="native-popover m-0 fixed w-72 sm:w-80 max-w-[calc(100vw-1.5rem)] bg-surface-bright rounded-2xl border border-surface-variant shadow-2xl p-3.5 text-on-surface"
         >
-          <div class="flex items-center justify-between mb-2.5">
-            <span class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Today's Pulse</span>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Study Hub</span>
             <span
               class="text-[11px] font-semibold px-2 py-0.5 rounded-full"
               :class="isRedisConnected ? 'bg-status-online-surface text-status-online' : 'bg-status-warn-surface text-status-warn'"
@@ -273,59 +338,229 @@ onMounted(() => {
             </span>
           </div>
 
-          <div class="grid grid-cols-2 gap-2 mb-3">
-            <div class="p-2.5 rounded-xl bg-surface-container-low border border-surface-variant">
-              <div class="text-lg font-extrabold font-mono text-primary leading-tight">
-                {{ liveTodayFocusMinutes }}m
+          <!-- Study Rank & XP Progress Header -->
+          <div class="zeroman-edge mb-3 p-2.5 rounded-xl bg-surface-container-low border border-surface-variant">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span
+                  class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-extrabold bg-primary/15 border border-primary/25 shrink-0"
+                  :class="rankAccentTextClass"
+                >
+                  Lv.{{ studyLevel }}
+                </span>
+                <span class="text-xs font-bold text-on-surface truncate">
+                  {{ rankTitle }}
+                </span>
               </div>
-              <div class="text-[11px] text-on-surface-variant mt-0.5">
-                {{ focusStore.isRunning ? `Aktif · ${focusStore.formattedTime}` : `${focusStore.todaySessionsCount} sesi fokus` }}
+              <span class="text-xs font-mono font-extrabold shrink-0" :class="rankAccentTextClass">
+                {{ totalXp }} XP
+              </span>
+            </div>
+
+            <div
+              class="mt-2 h-1.5 w-full rounded-full bg-surface-container-highest overflow-hidden"
+              role="progressbar"
+              :aria-valuenow="rankProgressPercent"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              :aria-label="`Progress menuju level berikutnya ${rankProgressPercent}%`"
+            >
+              <div
+                class="xp-bar-fill h-full rounded-full"
+                :class="rankAccentBarClass"
+                :style="{ width: `${rankProgressPercent}%` }"
+              />
+            </div>
+
+            <div class="mt-1.5 flex items-center justify-between gap-2 text-[10px] text-on-surface-variant">
+              <span class="font-medium">
+                Hari ini <strong class="font-mono text-on-surface">+{{ todayXp }} XP</strong>
+              </span>
+              <span
+                v-if="comboCount >= 2"
+                class="combo-pop px-1.5 py-0.5 rounded-full bg-primary/15 text-primary font-mono font-bold"
+              >
+                Combo x{{ comboMultiplier }}
+              </span>
+              <span v-else class="font-mono text-outline">
+                {{ xpToNextLevel > 0 ? `${xpToNextLevel} XP lagi` : 'Max Rank' }}
+              </span>
+            </div>
+          </div>
+
+          <!-- 2-Pill Switcher: Pulse | Quests -->
+          <div
+            class="grid grid-cols-2 gap-1 p-1 mb-3 rounded-xl bg-surface-container-low border border-surface-variant"
+            role="tablist"
+            aria-label="Study Hub sections"
+          >
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="pulseHubTab === 'pulse'"
+              @click="pulseHubTab = 'pulse'"
+              class="py-1.5 px-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5"
+              :class="pulseHubTab === 'pulse'
+                ? 'bg-surface-bright text-on-surface shadow-2xs border border-surface-variant/80'
+                : 'text-on-surface-variant hover:text-on-surface'"
+            >
+              <span>Pulse</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="pulseHubTab === 'quests'"
+              @click="pulseHubTab = 'quests'"
+              class="py-1.5 px-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5"
+              :class="pulseHubTab === 'quests'
+                ? 'bg-surface-bright text-on-surface shadow-2xs border border-surface-variant/80'
+                : 'text-on-surface-variant hover:text-on-surface'"
+            >
+              <span>Quests</span>
+              <span
+                v-if="claimableQuestsCount > 0"
+                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-status-online-surface text-status-online text-[10px] font-mono leading-none"
+              >
+                <span class="w-1.5 h-1.5 rounded-full bg-status-online quest-ready-pulse" aria-hidden="true" />
+                {{ claimableQuestsCount }}
+              </span>
+              <span v-else class="text-[10px] font-mono text-outline">
+                {{ completedQuestsCount }}/{{ dailyQuests.length }}
+              </span>
+            </button>
+          </div>
+
+          <!-- Tab 1: Daily Pulse & 7-Day Heatmap -->
+          <div v-if="pulseHubTab === 'pulse'">
+            <div class="grid grid-cols-2 gap-2 mb-3">
+              <div class="p-2.5 rounded-xl bg-surface-container-low border border-surface-variant">
+                <div class="text-lg font-extrabold font-mono text-primary leading-tight">
+                  {{ liveTodayFocusMinutes }}m
+                </div>
+                <div class="text-[11px] text-on-surface-variant mt-0.5">
+                  {{ focusStore.isRunning ? `Aktif · ${focusStore.formattedTime}` : `${focusStore.todaySessionsCount} sesi fokus` }}
+                </div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-surface-container-low border border-surface-variant">
+                <div class="text-lg font-extrabold font-mono text-status-online leading-tight">
+                  {{ taskStore.todayCompletedCount }}
+                </div>
+                <div class="text-[11px] text-on-surface-variant mt-0.5">
+                  Task kelar hari ini
+                </div>
               </div>
             </div>
-            <div class="p-2.5 rounded-xl bg-surface-container-low border border-surface-variant">
-              <div class="text-lg font-extrabold font-mono text-status-online leading-tight">
-                {{ taskStore.todayCompletedCount }}
+
+            <!-- 7-Day Activity Heatmap & Streak -->
+            <div class="mb-3 p-2.5 rounded-xl bg-surface-container-low border border-surface-variant">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
+                  7 Hari Terakhir
+                </span>
+                <span class="inline-flex items-center gap-1 text-[11px] font-bold text-primary">
+                  <Icon name="material-symbols:bolt" class="text-[13px]" aria-hidden="true" />
+                  <span>{{ currentStreak }} hari streak</span>
+                </span>
               </div>
-              <div class="text-[11px] text-on-surface-variant mt-0.5">
-                Task kelar hari ini
+              <div class="grid grid-cols-7 gap-1.5">
+                <div
+                  v-for="day in last7Days"
+                  :key="day.dateKey"
+                  class="flex flex-col items-center gap-1"
+                  :title="`${day.dayLabel}: ${day.done} task · ${day.minutes}m fokus`"
+                >
+                  <span
+                    class="w-full aspect-square rounded-md border transition-colors"
+                    :class="[
+                      day.level === 0 ? 'bg-surface-container border-surface-variant/60' : '',
+                      day.level === 1 ? 'bg-primary/35 border-primary/40' : '',
+                      day.level === 2 ? 'bg-primary/75 border-primary/80' : '',
+                      day.level === 3 ? 'bg-status-online border-status-online' : '',
+                      day.isToday ? 'ring-1 ring-on-surface/50' : ''
+                    ]"
+                  />
+                  <span
+                    class="text-[9px] font-mono"
+                    :class="day.isToday ? 'font-bold text-on-surface' : 'text-outline'"
+                  >
+                    {{ day.dayLabel.slice(0, 2) }}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
 
-          <!-- 7-Day Activity Heatmap & Streak -->
-          <div class="mb-3 p-2.5 rounded-xl bg-surface-container-low border border-surface-variant">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
-                7 Hari Terakhir
-              </span>
-              <span class="inline-flex items-center gap-1 text-[11px] font-bold text-primary">
-                <Icon name="material-symbols:bolt" class="text-[13px]" aria-hidden="true" />
-                <span>{{ currentStreak }} hari streak</span>
-              </span>
-            </div>
-            <div class="grid grid-cols-7 gap-1.5">
+          <!-- Tab 2: Daily Study Quests & Badges -->
+          <div v-else class="space-y-2.5 mb-3">
+            <div class="space-y-1.5">
               <div
-                v-for="day in last7Days"
-                :key="day.dateKey"
-                class="flex flex-col items-center gap-1"
-                :title="`${day.dayLabel}: ${day.done} task · ${day.minutes}m fokus`"
+                v-for="quest in dailyQuests"
+                :key="quest.id"
+                class="p-2 rounded-xl bg-surface-container-low border transition-colors"
+                :class="quest.canClaim
+                  ? 'border-status-online/50 bg-status-online-surface/40'
+                  : 'border-surface-variant'"
               >
-                <span
-                  class="w-full aspect-square rounded-md border transition-colors"
-                  :class="[
-                    day.level === 0 ? 'bg-surface-container border-surface-variant/60' : '',
-                    day.level === 1 ? 'bg-primary/35 border-primary/40' : '',
-                    day.level === 2 ? 'bg-primary/75 border-primary/80' : '',
-                    day.level === 3 ? 'bg-status-online border-status-online' : '',
-                    day.isToday ? 'ring-1 ring-on-surface/50' : ''
-                  ]"
-                />
-                <span
-                  class="text-[9px] font-mono"
-                  :class="day.isToday ? 'font-bold text-on-surface' : 'text-outline'"
-                >
-                  {{ day.dayLabel.slice(0, 2) }}
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-semibold text-on-surface leading-snug min-w-0 truncate">
+                    {{ quest.title }}
+                  </span>
+                  <button
+                    v-if="quest.canClaim"
+                    type="button"
+                    @click="handleClaimQuest(quest.id, $event)"
+                    class="combo-pop px-2 py-0.5 rounded-lg bg-status-online text-on-secondary text-[10px] font-extrabold hover:opacity-90 active:scale-95 transition-all shrink-0 whitespace-nowrap"
+                  >
+                    Claim +{{ quest.rewardXp }} XP
+                  </button>
+                  <span
+                    v-else-if="quest.claimed"
+                    class="inline-flex items-center gap-0.5 text-[10px] font-bold text-status-online shrink-0"
+                  >
+                    <Icon name="material-symbols:check-circle" class="text-[13px]" aria-hidden="true" />
+                    <span>Klaim</span>
+                  </span>
+                  <span v-else class="text-[10px] font-mono text-on-surface-variant shrink-0 whitespace-nowrap">
+                    {{ quest.progress }}/{{ quest.target }} · <span class="text-primary font-bold">+{{ quest.rewardXp }}</span>
+                  </span>
+                </div>
+
+                <div class="mt-1.5 h-1.5 w-full rounded-full bg-surface-container-highest overflow-hidden">
+                  <div
+                    class="xp-bar-fill h-full rounded-full"
+                    :class="quest.completed ? 'bg-status-online' : 'bg-primary'"
+                    :style="{ width: `${quest.percent}%` }"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <!-- Compact Badges Strip -->
+            <div class="p-2.5 rounded-xl bg-surface-container-low border border-surface-variant">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
+                  Badges
                 </span>
+                <span class="text-[10px] font-mono font-bold text-primary">
+                  {{ unlockedBadgesCount }}/{{ badges.length }}
+                </span>
+              </div>
+              <div class="grid grid-cols-5 gap-1.5">
+                <div
+                  v-for="badge in badges"
+                  :key="badge.id"
+                  class="flex flex-col items-center gap-1 p-1.5 rounded-lg border text-center transition-colors"
+                  :class="badge.unlocked
+                    ? 'bg-primary/12 border-primary/35 text-primary'
+                    : 'bg-surface-container border-surface-variant/60 text-outline opacity-50'"
+                  :title="`${badge.title} — ${badge.description}${badge.unlocked ? ' (Terbuka)' : ' (Terkunci)'}`"
+                  :aria-label="`${badge.title}: ${badge.unlocked ? 'Terbuka' : 'Terkunci'}`"
+                >
+                  <Icon :name="badge.icon" class="text-[16px]" aria-hidden="true" />
+                  <span class="text-[8px] font-bold leading-tight truncate w-full">
+                    {{ badge.title.split(' ')[0] }}
+                  </span>
+                </div>
               </div>
             </div>
           </div>

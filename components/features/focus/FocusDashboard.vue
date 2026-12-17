@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import MiniFocusCompanion from '~/components/features/focus/MiniFocusCompanion.vue'
 import { useFocusStore } from '~/stores/useFocusStore'
 import { useTaskStore } from '~/stores/useTaskStore'
 import { useDocumentPiP } from '~/composables/useDocumentPiP'
 import { useAmbientAudio, type AmbientPreset } from '~/composables/useAmbientAudio'
+import { useMicroDelight } from '~/composables/useMicroDelight'
+import { useStudyProgression } from '~/composables/useStudyProgression'
 
 const focusStore = useFocusStore()
 const taskStore = useTaskStore()
@@ -17,6 +20,8 @@ const {
   setPreset: setAmbientPreset,
   setVolume: setAmbientVolume
 } = useAmbientAudio()
+const { playToggleTimerSound, playAddSound } = useMicroDelight()
+const { level, rankTitle, comboCount, comboMultiplier } = useStudyProgression()
 
 // Calculate SVG stroke offset for circle progress bar
 const strokeDashoffset = computed(() => {
@@ -26,9 +31,9 @@ const strokeDashoffset = computed(() => {
 })
 
 const strokeColor = computed(() => {
-  if (focusStore.mode === 'work') return '#002446'
-  if (focusStore.mode === 'quickWork') return '#0062a3'
-  return '#406840'
+  if (focusStore.mode === 'work') return 'rgb(var(--color-primary))'
+  if (focusStore.mode === 'quickWork') return 'rgb(var(--color-status-online))'
+  return 'rgb(var(--color-secondary))'
 })
 
 const modeLabel = computed(() => {
@@ -37,6 +42,32 @@ const modeLabel = computed(() => {
   if (focusStore.mode === 'shortBreak') return 'Short break'
   return 'Long break'
 })
+
+const studyTips = [
+  'Teknik Feynman: jelaskan ulang dengan bahasamu sendiri setelah 25 menit.',
+  'Active Recall: tutup catatanmu dan coba ingat 3 poin utama sebelum lanjut.',
+  'Single-tasking: satu blok penuh tanpa pindah tab menjaga konteks prefrontal tetap tajam.',
+  'Spaced Repetition: ulangi konsep sulit hari ini, besok, dan 3 hari lagi agar melekat.',
+  'Micro-rest: jeda 5 menit tanpa layar membantu hippocampus mengonsolidasi memori.',
+  'Chunking: pecah topik rumit jadi 3 potongan kecil lalu tuntaskan satu per satu.'
+] as const
+
+const tipIndex = ref(0)
+const activeStudyTip = computed(() => studyTips[tipIndex.value % studyTips.length])
+
+function cycleStudyTip() {
+  tipIndex.value = (tipIndex.value + 1) % studyTips.length
+  playAddSound()
+}
+
+watch(
+  () => focusStore.todaySessionsCount,
+  (next, prev) => {
+    if (next > prev) {
+      tipIndex.value = (tipIndex.value + 1) % studyTips.length
+    }
+  }
+)
 
 /**
  * Audit V-02: `w-18 h-18` does not exist in Tailwind, so the primary control
@@ -92,9 +123,11 @@ function selectMode(mode: typeof modeOptions[number]['key'], minutes: number) {
 
 function handleToggleTimer() {
   if (focusStore.isRunning) {
+    playToggleTimerSound(false)
     pauseAmbient()
     focusStore.pauseTimer()
   } else {
+    playToggleTimerSound(true)
     // Trigger ambient playback synchronously inside the user tap gesture for Safari iOS
     if (ambientPreset.value !== 'off') {
       playAmbient().catch(() => {})
@@ -117,7 +150,7 @@ function handleVolumeInput(event: Event) {
 <template>
   <div class="flex flex-col items-center justify-center pt-0 pb-2 sm:pb-4 relative w-full max-w-3xl md:max-w-4xl mx-auto px-2">
     <!-- Active Focus Task Header Banner -->
-    <div class="mb-4 sm:mb-6 text-center w-full px-2 max-w-3xl mx-auto">
+    <div class="mb-3 sm:mb-4 text-center w-full px-2 max-w-3xl mx-auto">
       <button
         ref="taskPickerTriggerRef"
         type="button"
@@ -138,7 +171,7 @@ function handleVolumeInput(event: Event) {
         popover="auto"
         :style="taskPickerStyle"
         @beforetoggle="onTaskPickerBeforeToggle"
-        class="m-0 fixed bg-surface-bright border border-surface-variant rounded-2xl shadow-2xl p-2 text-left text-on-surface"
+        class="m-0 fixed bg-surface-bright border border-surface-variant rounded-2xl shadow-2xl p-2 text-left text-on-surface zeroman-edge"
       >
         <div class="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-on-surface-variant flex items-center justify-between">
           <span>Pilih Task Cepat</span>
@@ -175,7 +208,7 @@ function handleVolumeInput(event: Event) {
 
     <!-- Duration Mode Switcher -->
     <div
-      class="w-full max-w-sm sm:max-w-lg p-1.5 bg-surface-container-low rounded-2xl mb-4 border border-surface-variant grid grid-cols-4 gap-1 shadow-sm"
+      class="w-full max-w-sm sm:max-w-lg p-1.5 bg-surface-container-low rounded-2xl mb-4 border border-surface-variant zeroman-edge grid grid-cols-4 gap-1 shadow-sm"
       role="group"
       aria-label="Session length"
     >
@@ -186,19 +219,77 @@ function handleVolumeInput(event: Event) {
         :aria-pressed="focusStore.mode === opt.key"
         class="min-h-11 py-2 px-1.5 rounded-xl text-sm font-semibold transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 text-center"
         :class="focusStore.mode === opt.key
-          ? (opt.minutes === 25 || opt.minutes === 15 ? 'bg-primary text-on-primary shadow-sm font-bold' : 'bg-secondary text-on-secondary shadow-sm font-bold')
-          : (opt.minutes === 25 || opt.minutes === 15 ? 'text-on-surface-variant hover:text-primary hover:bg-surface-container' : 'text-on-surface-variant hover:text-secondary hover:bg-surface-container')"
+          ? (opt.key === 'work' || opt.key === 'quickWork' ? 'bg-primary text-on-primary shadow-sm font-bold' : 'bg-secondary text-on-secondary shadow-sm font-bold')
+          : (opt.key === 'work' || opt.key === 'quickWork' ? 'text-on-surface-variant hover:text-primary hover:bg-surface-container' : 'text-on-surface-variant hover:text-secondary hover:bg-surface-container')"
       >
         <span>{{ opt.label }}</span>
         <span class="text-xs opacity-80">({{ opt.minutes }}m)</span>
       </button>
     </div>
 
+    <!-- Study Companion + Rank/Combo Pill + Cognitive Energy Dots -->
+    <div class="w-full max-w-sm sm:max-w-lg mb-3 sm:mb-4 px-3 py-2 rounded-2xl bg-surface-container-low/90 border border-surface-variant/80 zeroman-edge flex items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2 min-w-0">
+        <MiniFocusCompanion size="md" />
+        <div class="flex flex-col items-start min-w-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/12 border border-primary/25 text-[11px] font-bold text-primary">
+              <Icon name="material-symbols:bolt" class="text-[12px]" aria-hidden="true" />
+              <span>Lv.{{ level }} {{ rankTitle }}</span>
+            </span>
+            <span
+              v-if="comboCount >= 2"
+              class="inline-flex items-center px-2 py-0.5 rounded-full bg-status-online/15 border border-status-online/35 text-[11px] font-mono font-bold text-status-online"
+            >
+              x{{ comboMultiplier }}
+            </span>
+          </div>
+          <span class="text-[11px] text-on-surface-variant mt-0.5 truncate">
+            {{ focusStore.isRunning ? 'Flow aktif · jaga ritmemu' : 'Tap kucing atau tekan Play' }}
+          </span>
+        </div>
+      </div>
+
+      <!-- 4 Cognitive Energy Dots (progress toward Recharge) -->
+      <div
+        class="flex flex-col items-end shrink-0"
+        :title="`Cognitive Energy ${focusStore.energyPoints}/${focusStore.maxEnergyPoints} menuju Recharge`"
+        :aria-label="`Cognitive Energy ${focusStore.energyPoints} dari ${focusStore.maxEnergyPoints}`"
+      >
+        <div class="flex items-center gap-1.5">
+          <span
+            v-for="dot in focusStore.maxEnergyPoints"
+            :key="dot"
+            class="w-2.5 h-2.5 rounded-full transition-all duration-300"
+            :class="dot <= focusStore.energyPoints
+              ? (focusStore.energyPoints >= focusStore.maxEnergyPoints
+                ? 'bg-status-online shadow-[0_0_8px_rgb(var(--color-status-online)/0.65)]'
+                : 'bg-primary shadow-[0_0_6px_rgb(var(--color-primary)/0.5)]')
+              : 'bg-surface-variant/80 border border-outline-variant/30'"
+          />
+        </div>
+        <span class="text-[10px] font-mono text-on-surface-variant mt-1">
+          {{ focusStore.energyPoints }}/{{ focusStore.maxEnergyPoints }} Recharge
+        </span>
+      </div>
+    </div>
+
     <!-- Large SVG Circular Pomodoro Timer -->
-    <div class="relative w-64 h-64 sm:w-72 sm:h-72 md:w-80 md:h-80 flex items-center justify-center mb-6 sm:mb-8">
+    <div
+      class="relative w-64 h-64 sm:w-72 sm:h-72 md:w-80 md:h-80 rounded-full flex items-center justify-center mb-5 sm:mb-7 transition-shadow"
+      :class="{ 'timer-glow': focusStore.isRunning }"
+    >
       <svg class="absolute inset-0 w-full h-full transform -rotate-90" viewBox="0 0 300 300">
-        <!-- Background Track Circle -->
-        <circle cx="150" cy="150" r="140" fill="none" stroke="#e1e3e4" stroke-width="12" class="opacity-60" />
+        <!-- Background Track Circle (semantic theme token) -->
+        <circle
+          cx="150"
+          cy="150"
+          r="140"
+          fill="none"
+          stroke="rgb(var(--color-surface-variant))"
+          stroke-width="12"
+          class="opacity-55"
+        />
         <!-- Animated Progress Arc Circle -->
         <circle
           cx="150"
@@ -248,7 +339,7 @@ function handleVolumeInput(event: Event) {
     </div>
 
     <!-- Timer Controls & Picture-in-Picture trigger -->
-    <div class="flex flex-col items-center gap-4 mb-4 sm:mb-8 z-10 w-full">
+    <div class="flex flex-col items-center gap-3.5 mb-4 sm:mb-8 z-10 w-full">
       <div class="flex items-center justify-center gap-3 sm:gap-4 flex-wrap">
         <!-- Complete Task & Close Mind Button (Logo/Icon only) -->
         <button
@@ -305,9 +396,23 @@ function handleVolumeInput(event: Event) {
         </button>
       </div>
 
+      <!-- 1-Tap Study Quote / Neuroscience Tip -->
+      <button
+        type="button"
+        @click="cycleStudyTip"
+        class="w-full max-w-sm sm:max-w-md px-3 py-2 rounded-xl bg-surface-container-low/70 border border-surface-variant/60 hover:border-primary/35 active:scale-[0.99] transition-all flex items-center gap-2 text-left group"
+        title="Tap untuk tips belajar berikutnya"
+      >
+        <Icon name="material-symbols:psychology" class="text-[16px] text-primary shrink-0 group-hover:scale-110 transition-transform" aria-hidden="true" />
+        <span class="text-xs text-on-surface-variant leading-snug flex-1">
+          {{ activeStudyTip }}
+        </span>
+      </button>
+
       <!-- Ambient Focus Sound Bar (Procedural WAV loop + iOS Lock Screen Media Session) -->
       <div
-        class="w-full max-w-sm sm:max-w-md mt-1 px-3 py-2 rounded-2xl bg-surface-container-low border border-surface-variant flex flex-col gap-2"
+        class="w-full max-w-sm sm:max-w-md px-3 py-2 rounded-2xl bg-surface-container-low border border-surface-variant zeroman-edge flex flex-col gap-2 transition-all"
+        :class="{ 'focus-card-living': focusStore.isRunning || isAmbientPlaying }"
         role="region"
         aria-label="Ambient focus sound"
       >
@@ -358,11 +463,12 @@ function handleVolumeInput(event: Event) {
           </span>
         </div>
       </div>
+
       <!-- Mobile Distraction Dump Trigger -->
       <button
         type="button"
         @click="focusStore.toggleDistractionDump()"
-        class="md:hidden w-full max-w-sm inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-surface-bright border border-surface-variant text-xs font-semibold text-on-surface hover:border-primary/40 active:scale-[0.98] transition-all shadow-2xs"
+        class="md:hidden w-full max-w-sm inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-surface-bright border border-surface-variant zeroman-edge text-xs font-semibold text-on-surface hover:border-primary/40 active:scale-[0.98] transition-all shadow-2xs"
       >
         <Icon name="material-symbols:add-circle-outline" class="text-[17px] text-primary" aria-hidden="true" />
         <span>Distraction Dump</span>
@@ -373,7 +479,7 @@ function handleVolumeInput(event: Event) {
     <div class="hidden md:flex fixed bottom-8 right-8 z-20">
       <button
         @click="focusStore.toggleDistractionDump()"
-        class="flex items-center gap-3 px-5 py-3 bg-surface-bright rounded-full shadow-lg border border-surface-variant hover:border-primary/40 hover:bg-surface transition-all group"
+        class="flex items-center gap-3 px-5 py-3 bg-surface-bright rounded-full shadow-lg border border-surface-variant zeroman-edge hover:border-primary/40 hover:bg-surface transition-all group"
       >
         <div class="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-on-primary transition-colors">
           <Icon name="material-symbols:add" class="text-[18px]" aria-hidden="true" />

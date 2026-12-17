@@ -7,6 +7,7 @@ interface Props {
   isCopied?: boolean
   isTouchDevice?: boolean
   isDragging?: boolean
+  isActiveFocus?: boolean
   variant?: QuadrantType
 }
 
@@ -14,6 +15,7 @@ const props = withDefaults(defineProps<Props>(), {
   isCopied: false,
   isTouchDevice: false,
   isDragging: false,
+  isActiveFocus: false,
   variant: 'inbox'
 })
 
@@ -182,22 +184,26 @@ const quadrantLabel = computed(() => {
 })
 
 const cardVariantClasses = computed(() => {
+  const classes: string[] = []
   if (props.variant === 'eliminate') {
-    return 'opacity-70'
+    classes.push('opacity-70')
   }
-  return ''
+  if (props.isActiveFocus) {
+    classes.push('bg-primary/[0.06] border-l-2 border-primary rounded-r-lg pl-2')
+  }
+  return classes.join(' ')
 })
 
 const checkDotClass = computed(() => {
   switch (props.variant) {
     case 'do-first':
-      return 'border-error/80 hover:bg-error/15'
+      return 'border-error/80 text-error hover:bg-error/15 hover:border-error active:bg-error/25'
     case 'delegate':
-      return 'border-status-warn/80 hover:bg-status-warn/15'
+      return 'border-status-warn/80 text-status-warn hover:bg-status-warn/15 hover:border-status-warn active:bg-status-warn/25'
     case 'schedule':
-      return 'border-primary/80 hover:bg-primary/15'
+      return 'border-primary/80 text-primary hover:bg-primary/15 hover:border-primary active:bg-primary/25'
     default:
-      return 'border-outline/70 hover:bg-surface-container-high'
+      return 'border-outline/70 text-on-surface hover:bg-surface-container-high hover:border-on-surface/60 active:bg-surface-container-highest'
   }
 })
 
@@ -260,17 +266,29 @@ const showCompleteBackdrop = computed(() => swipeOffsetX.value > 4)
           data-task-action
           type="button"
           @click.stop="emit('complete', task)"
-          class="w-[18px] h-[18px] rounded-full border-[1.75px] transition-colors shrink-0 flex items-center justify-center"
+          class="group/check w-[18px] h-[18px] rounded-full border-[1.75px] transition-all duration-150 active:scale-90 shrink-0 flex items-center justify-center"
           :class="checkDotClass"
           :aria-label="`Selesaikan ${task.title}`"
           title="Selesaikan task"
-        />
+        >
+          <Icon
+            name="material-symbols:check"
+            class="text-[11px] opacity-0 scale-50 group-hover/check:opacity-100 group-hover/check:scale-100 group-active/check:opacity-100 group-active/check:scale-100 transition-all duration-150"
+            aria-hidden="true"
+          />
+        </button>
         <button
           type="button"
           @click="handleTitleClick"
           class="text-left text-sm transition-colors duration-150 flex-1 min-w-0 flex items-center gap-1.5 cursor-pointer rounded-md min-h-9 py-0.5"
           :aria-label="`${task.title} — open details (${quadrantLabel})`"
         >
+          <span
+            v-if="isActiveFocus"
+            class="w-1.5 h-1.5 rounded-full bg-primary quest-ready-pulse shrink-0"
+            title="Sedang dimuat di Focus Timer"
+            aria-hidden="true"
+          />
           <span class="line-clamp-3 break-words min-w-0 flex-1 leading-snug" :class="textVariantClass">{{ task.title }}</span>
           <span
             v-if="isCopied"
@@ -300,8 +318,11 @@ const showCompleteBackdrop = computed(() => swipeOffsetX.value > 4)
           v-if="variant === 'do-first' || variant === 'schedule'"
           type="button"
           @click.stop="emit('focus', task)"
-          class="w-7 h-7 rounded-lg bg-surface-container-high text-on-surface hover:bg-on-surface hover:text-background transition-colors flex items-center justify-center"
-          title="Mulai Focus Mode"
+          class="w-7 h-7 rounded-lg transition-colors flex items-center justify-center"
+          :class="isActiveFocus
+            ? 'bg-primary text-on-primary shadow-2xs'
+            : 'bg-surface-container-high text-on-surface hover:bg-on-surface hover:text-background'"
+          :title="isActiveFocus ? 'Sedang aktif di Focus Timer' : 'Mulai Focus Mode'"
           aria-label="Mulai Focus Mode"
         >
           <Icon name="material-symbols:bolt" class="text-[15px]" aria-hidden="true" />

@@ -5,6 +5,7 @@ import { useDistractionStore } from '~/stores/useDistractionStore'
 import { useAuthStore } from '~/stores/useAuthStore'
 import { useProductTour } from '~/composables/useProductTour'
 import { useMicroDelight } from '~/composables/useMicroDelight'
+import { useStudyProgression } from '~/composables/useStudyProgression'
 import { useToast } from '~/composables/useToast'
 import { useSwipeModal } from '~/composables/useSwipeModal'
 import { useTaskDetailModal } from '~/composables/useTaskDetailModal'
@@ -33,7 +34,8 @@ const focusStore = useFocusStore()
 const distractionStore = useDistractionStore()
 const authStore = useAuthStore()
 const { maybeStartForNewUser } = useProductTour()
-const { playAddSound, playCompleteSound, spawnParticleBurst } = useMicroDelight()
+const { playAddSound, playComboSound, spawnParticleBurst } = useMicroDelight()
+const { todayXp, level: studyLevel, rankTitle, awardTaskXp } = useStudyProgression()
 const { showToast } = useToast()
 const { openSwipeModal } = useSwipeModal()
 const { openTaskDetail } = useTaskDetailModal()
@@ -61,6 +63,23 @@ const boardTriggerRef = ref<HTMLButtonElement | null>(null)
 const boardPopoverRef = ref<HTMLElement | null>(null)
 const boardPopoverStyle = ref<Record<string, string>>({})
 const isTouchDevice = ref(false)
+const lastPointerOrigin = ref<{ x: number; y: number } | null>(null)
+
+const STUDY_STARTER_MISSIONS = [
+  { title: 'Review materi 15 menit', icon: 'material-symbols:notes' },
+  { title: 'Kerjakan 5 soal latihan', icon: 'material-symbols:psychology' },
+  { title: 'Tulis ringkasan 1 halaman', icon: 'material-symbols:edit-note' }
+] as const
+
+function captureInteractionOrigin(event: PointerEvent) {
+  lastPointerOrigin.value = { x: event.clientX, y: event.clientY }
+}
+
+async function handleAddStarterMission(title: string) {
+  playAddSound()
+  await taskStore.addTask(title, 'do-first')
+  showToast(`Misi ditambahkan: ${title}`)
+}
 
 const todayCount = computed(() => taskStore.doFirstTasks.length + taskStore.delegateTasks.length)
 const pendingDistractions = computed(() =>
@@ -240,11 +259,21 @@ function handleMoveTask(taskId: string, target: QuadrantType) {
   taskStore.moveTask(taskId, target)
 }
 
-async function handleCompleteTask(task: TaskItem) {
-  playCompleteSound()
-  spawnParticleBurst()
+async function handleCompleteTask(task: TaskItem, event?: MouseEvent) {
+  const origin = event
+    ? { x: event.clientX, y: event.clientY }
+    : (lastPointerOrigin.value ?? undefined)
+  const result = awardTaskXp(origin)
+  playComboSound(result.comboCount)
+  spawnParticleBurst(origin)
   await taskStore.toggleTaskComplete(task.id)
-  showToast('Task selesai!')
+  if (result.leveledUp) {
+    showToast(`Level Up! Lv.${result.newLevel} ${result.newRankTitle} (+${result.gainedXp} XP)`)
+  } else if (result.comboCount >= 2) {
+    showToast(`Task selesai! +${result.gainedXp} XP (Combo x${result.multiplier})`)
+  } else {
+    showToast(`Task selesai! +${result.gainedXp} XP`)
+  }
 }
 
 async function handleRestoreTask(task: TaskItem) {
@@ -491,6 +520,7 @@ function handleContextComplete() {
     <!-- Active Flow Sections (softens slightly while actively focusing so eyes lock on timer) -->
     <div
       v-else
+      @pointerdown.capture="captureInteractionOrigin"
       class="space-y-5 transition-opacity duration-300"
       :class="focusStore.isRunning ? 'opacity-80 hover:opacity-100 focus-within:opacity-100' : 'opacity-100'"
     >
@@ -579,6 +609,7 @@ function handleContextComplete() {
             :variant="section.key"
             :is-touch-device="isTouchDevice"
             :is-dragging="draggedTaskId === task.id"
+            :is-active-focus="focusStore.activeTaskId === task.id"
             @click="handleTaskClick"
             @dragstart="onDragStart"
             @dragend="onDragEnd"
@@ -591,7 +622,7 @@ function handleContextComplete() {
 
           <div
             v-if="!taskStore.isLoading && section.tasks.length === 0 && section.key === 'do-first' && taskStore.todayCompletedCount > 0"
-            class="zeroman-edge text-center py-5 px-4 rounded-2xl bg-surface-container-low border border-primary/30 flex flex-col items-center gap-1.5"
+            class="zeroman-edge text-center py-5 px-4 rounded-2xl bg-surface-container-low border border-primary/30 flex flex-col items-center gap-2"
           >
             <Icon name="material-symbols:task-alt" class="text-[24px] text-status-online" aria-hidden="true" />
             <p class="text-sm font-bold text-on-surface">
@@ -600,6 +631,43 @@ function handleContextComplete() {
             <p class="text-xs text-on-surface-variant">
               {{ taskStore.todayCompletedCount }} task kelar hari ini. Mantap!
             </p>
+            <div class="combo-pop inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/12 border border-primary/25 text-[11px] font-bold">
+              <span class="font-mono text-primary">+{{ todayXp }} XP hari ini</span>
+              <span class="text-outline" aria-hidden="true">·</span>
+              <span class="text-on-surface">Lv.{{ studyLevel }} {{ rankTitle }}</span>
+            </div>
+          </div>
+          <div
+            v-else-if="!taskStore.isLoading && section.tasks.length === 0 && section.key === 'do-first' && taskStore.todayCompletedCount === 0"
+            class="zeroman-edge p-4 rounded-2xl bg-surface-container-low border border-surface-variant space-y-3"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <div class="space-y-0.5">
+                <p class="text-sm font-bold text-on-surface flex items-center gap-1.5">
+                  <Icon name="material-symbols:bolt" class="text-[16px] text-primary shrink-0" aria-hidden="true" />
+                  <span>Mulai Sesi Belajar</span>
+                </p>
+                <p class="text-xs text-on-surface-variant">
+                  Pilih 1 misi cepat untuk mulai raih XP hari ini, atau ketik targetmu di bawah.
+                </p>
+              </div>
+              <span class="px-2 py-0.5 rounded-full bg-primary/12 border border-primary/25 text-[10px] font-mono font-bold text-primary shrink-0">
+                1-Tap
+              </span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button
+                v-for="mission in STUDY_STARTER_MISSIONS"
+                :key="mission.title"
+                type="button"
+                @click="handleAddStarterMission(mission.title)"
+                class="inline-flex items-center gap-1.5 px-3 py-2 min-h-9 rounded-xl bg-surface-bright border border-surface-variant hover:border-primary/50 hover:bg-primary/10 active:scale-[0.98] text-xs font-semibold text-on-surface transition-all text-left"
+              >
+                <Icon :name="mission.icon" class="text-[15px] text-primary shrink-0" aria-hidden="true" />
+                <span>{{ mission.title }}</span>
+                <Icon name="material-symbols:add" class="text-[14px] text-outline shrink-0" aria-hidden="true" />
+              </button>
+            </div>
           </div>
           <div
             v-else-if="!taskStore.isLoading && section.tasks.length === 0"
