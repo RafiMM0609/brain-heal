@@ -107,14 +107,12 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
-  { label: 'Prep', to: '/', icon: 'material-symbols:grid-view' },
-  { label: 'Execute', to: '/execute', icon: 'material-symbols:bolt' },
-  { label: 'Recovery', to: '/recovery', icon: 'material-symbols:self-improvement' },
+  { label: 'Flow', to: '/', icon: 'material-symbols:bolt' },
   { label: 'Share', to: '/share', icon: 'material-symbols:content-paste-go' }
 ]
 
 function isLinkActive(path: string): boolean {
-  if (path === '/') return route.path === '/'
+  if (path === '/') return route.path === '/' || route.path.startsWith('/execute') || route.path.startsWith('/recovery')
   return route.path.startsWith(path)
 }
 

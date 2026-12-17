@@ -38,14 +38,12 @@ const PULL_THRESHOLD = 64
 const PULL_MAX = 96
 
 const mobileNavItems = [
-  { label: 'Prep', to: '/', icon: 'material-symbols:grid-view' },
-  { label: 'Execute', to: '/execute', icon: 'material-symbols:bolt' },
-  { label: 'Recovery', to: '/recovery', icon: 'material-symbols:self-improvement' },
+  { label: 'Flow', to: '/', icon: 'material-symbols:bolt' },
   { label: 'Share', to: '/share', icon: 'material-symbols:content-paste-go' }
 ] as const
 
 function isMobileNavActive(path: string): boolean {
-  if (path === '/') return route.path === '/'
+  if (path === '/') return route.path === '/' || route.path.startsWith('/execute') || route.path.startsWith('/recovery')
   return route.path.startsWith(path)
 }
 
@@ -144,7 +142,7 @@ onUnmounted(() => {
         @touchmove.passive="onMainTouchMove"
         @touchend="onMainTouchEnd"
         @touchcancel="onMainTouchEnd"
-        class="flex-1 overflow-y-auto px-3.5 pt-4 pb-28 sm:px-6 md:pt-6 md:pb-12 bg-background focus:outline-none"
+        class="flex-1 overflow-y-auto px-3.5 pt-3.5 pb-36 sm:px-6 md:pt-6 md:pb-12 bg-background focus:outline-none"
       >
         <!-- Pull-to-Refresh Indicator (Standalone iOS/Android PWA) -->
         <div
@@ -169,39 +167,28 @@ onUnmounted(() => {
         </div>
       </main>
 
-      <!-- Distraction Dump FAB on Mobile (hidden on /execute and Welcome screen) -->
-      <button
-        v-if="route.path !== '/execute' && !isWelcomeScreen"
-        type="button"
-        @click="focusStore.openDistractionDump()"
-        class="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] right-4 z-30 md:hidden w-12 h-12 rounded-full bg-primary text-on-primary shadow-xl flex items-center justify-center active:scale-95 transition-all border-2 border-surface-bright"
-        aria-label="Capture a distraction"
-      >
-        <Icon name="material-symbols:edit-note" class="text-[24px]" aria-hidden="true" />
-      </button>
-
-      <!-- Mobile Bottom Tab Bar (Thumb-zone navigation; hidden on Welcome screen) -->
+      <!-- Mobile Bottom Tab Bar (Clean 2-Tab Navigation: Flow & Share) -->
       <nav
         v-if="!isWelcomeScreen"
         aria-label="Mobile Navigation"
-        class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-surface/95 border-t border-surface-variant px-2 pt-1.5 pb-[calc(0.4rem+env(safe-area-inset-bottom,0px))] shadow-lg"
+        class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-surface/95 border-t border-surface-variant px-3 pt-1.5 pb-[calc(0.4rem+env(safe-area-inset-bottom,0px))]"
       >
-        <div class="grid grid-cols-4 gap-1 max-w-md mx-auto">
+        <div class="grid grid-cols-2 gap-2 max-w-md mx-auto">
           <NuxtLink
             v-for="item in mobileNavItems"
             :key="item.to"
             :to="item.to"
-            :data-tour="item.to === '/execute' ? 'nav-execute' : (item.to === '/share' ? 'nav-share' : undefined)"
-            class="relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[11px] font-semibold transition-colors select-none"
+            :data-tour="item.to === '/share' ? 'nav-share' : 'nav-flow'"
+            class="relative flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-bold transition-colors select-none"
             :class="isMobileNavActive(item.to)
-              ? 'text-primary bg-primary/10'
+              ? 'text-on-surface bg-surface-container-high'
               : 'text-on-surface-variant active:bg-surface-container-low'"
           >
             <div class="relative flex items-center justify-center">
-              <Icon :name="item.icon" class="text-[21px]" aria-hidden="true" />
+              <Icon :name="item.icon" class="text-[19px]" aria-hidden="true" />
               <span
-                v-if="item.to === '/execute' && focusStore.isRunning"
-                class="absolute -top-0.5 -right-1.5 w-2 h-2 rounded-full bg-primary animate-pulse"
+                v-if="item.to === '/' && focusStore.isRunning"
+                class="absolute -top-0.5 -right-1 w-1.5 h-1.5 rounded-full bg-status-online animate-pulse"
                 aria-hidden="true"
               />
             </div>

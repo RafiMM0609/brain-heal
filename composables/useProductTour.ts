@@ -12,25 +12,25 @@ const TOUR_STORAGE_KEY = 'neuralflow_product_tour_done_v1'
 
 export const TOUR_STEPS: readonly TourStep[] = [
   {
-    id: 'quick-capture',
-    selector: '[data-tour="quick-capture"]',
-    title: 'Tangkap Task Cepat',
-    description: 'Ketik task lalu tekan Enter. Klik ikon list di kanan kalau mau paste beberapa baris sekaligus ke Inbox.',
-    icon: 'material-symbols:add-task'
+    id: 'inline-focus',
+    selector: '[data-tour="inline-focus"]',
+    title: 'One-Screen Focus Timer',
+    description: 'Langsung mulai fokus dari layar utama tanpa pindah tab. Pilih durasi 25m/15m/5m, tap Start, atau klik ↗ untuk layar penuh.',
+    icon: 'material-symbols:bolt'
   },
   {
     id: 'flow-tabs',
     selector: '[data-tour="flow-tabs"]',
     title: 'Pilah Prioritas & Gesture',
-    description: 'Pindah cepat antara Today, Schedule, Inbox, dan Done. Di kartu task: geser kanan untuk selesai, geser kiri untuk hapus.',
+    description: 'Pindah cepat antara Today, Later, Inbox, dan Done. Di daftar task: geser kanan selesai, geser kiri hapus, tap judul untuk pindah kategori.',
     icon: 'material-symbols:swipe'
   },
   {
-    id: 'nav-execute',
-    selector: '[data-tour="nav-execute"]',
-    title: 'Mode Fokus (Execute)',
-    description: 'Jalankan timer fokus akurat lengkap dengan ambient sound (Brown/Rain/Drone) & kontrol langsung dari Lock Screen.',
-    icon: 'material-symbols:bolt'
+    id: 'quick-capture',
+    selector: '[data-tour="quick-capture"]',
+    title: 'Tambah Task & Dump di Jempol',
+    description: 'Ketik task lalu Add, klik ikon catatan untuk Instant Dump saat fokus, atau ikon list untuk paste banyak baris sekaligus.',
+    icon: 'material-symbols:add-task'
   },
   {
     id: 'nav-share',

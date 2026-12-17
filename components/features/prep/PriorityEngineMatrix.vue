@@ -14,6 +14,7 @@ import AppModal from '~/components/ui/AppModal.vue'
 import TaskContextMenu from '~/components/ui/TaskContextMenu.vue'
 import TaskItemCard from '~/components/features/prep/TaskItemCard.vue'
 import TaskListSkeleton from '~/components/ui/TaskListSkeleton.vue'
+import InlineFocusCard from '~/components/features/focus/InlineFocusCard.vue'
 
 type FlowTab = 'today' | 'schedule' | 'inbox' | 'done'
 
@@ -26,7 +27,6 @@ interface FlowSection {
   tasks: TaskItem[]
 }
 
-const router = useRouter()
 const taskStore = useTaskStore()
 const focusStore = useFocusStore()
 const distractionStore = useDistractionStore()
@@ -68,14 +68,10 @@ const inboxTotalCount = computed(() => taskStore.rawInbox.length + pendingDistra
 
 const flowTabs = computed<Array<{ id: FlowTab; label: string; icon: string; count: number }>>(() => [
   { id: 'today', label: 'Today', icon: 'material-symbols:today', count: todayCount.value },
-  { id: 'schedule', label: 'Schedule', icon: 'material-symbols:schedule', count: taskStore.scheduleTasks.length },
+  { id: 'schedule', label: 'Later', icon: 'material-symbols:schedule', count: taskStore.scheduleTasks.length },
   { id: 'inbox', label: 'Inbox', icon: 'material-symbols:inbox', count: inboxTotalCount.value },
   { id: 'done', label: 'Done', icon: 'material-symbols:task-alt', count: taskStore.completedTasks.length }
 ])
-
-const showDailySummary = computed(() =>
-  taskStore.completedTasks.length > 0 || focusStore.todayFocusMinutes > 0
-)
 
 const quickAddTarget = computed<QuadrantType>(() => {
   if (activeTab.value === 'schedule') return 'schedule'
@@ -263,7 +259,10 @@ async function handleDeleteDistraction(id: string) {
 
 function startFocusOnTask(task: TaskItem) {
   focusStore.setFocusTask(task.id, task.title)
-  router.push('/execute')
+  showToast(`Fokus: ${task.title}`)
+  if (typeof document !== 'undefined') {
+    document.getElementById('main-content')?.scrollTo({ top: 0, behavior: 'smooth' })
+  }
 }
 
 function toggleEliminateSection() {
@@ -339,89 +338,12 @@ function handleContextComplete() {
 
 <template>
   <div class="flex flex-col gap-4 w-full min-w-0">
-    <!-- Unified Quick Capture Bar (replaces separate Rapid Input tab) -->
-    <div data-tour="quick-capture" class="bg-surface-container-lowest border border-surface-variant rounded-xl px-3 py-2 shadow-xs focus-within:border-primary transition-colors">
-      <div class="flex items-center gap-2">
-        <Icon name="material-symbols:add" class="text-outline text-[20px] shrink-0" aria-hidden="true" />
-        <input
-          v-model="quickAddInput"
-          @keydown.enter="handleQuickAdd"
-          type="text"
-          enterkeyhint="done"
-          :placeholder="quickAddPlaceholder"
-          aria-label="Quick add task"
-          class="flex-1 min-w-0 bg-transparent border-none outline-none text-base text-on-surface placeholder:text-outline"
-        />
-        <button
-          type="button"
-          @click="showBatchInput = !showBatchInput"
-          class="w-8 h-8 rounded-lg flex items-center justify-center transition-colors shrink-0"
-          :class="showBatchInput ? 'bg-primary/15 text-primary' : 'text-on-surface-variant hover:text-primary hover:bg-surface-container-high'"
-          title="Paste beberapa baris sekaligus (Rapid Input)"
-          aria-label="Toggle Batch Input"
-        >
-          <Icon name="material-symbols:playlist-add" class="text-[19px]" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          @click="handleQuickAdd"
-          class="w-8 h-8 rounded-lg bg-primary text-on-primary hover:bg-primary-container flex items-center justify-center transition-colors shrink-0 shadow-xs"
-          title="Tambah task"
-          aria-label="Tambah task"
-        >
-          <Icon name="material-symbols:arrow-forward" class="text-[17px]" aria-hidden="true" />
-        </button>
-      </div>
+    <!-- Inline Linear-Style Focus Card (One-Screen Flow) -->
+    <InlineFocusCard />
 
-      <!-- Expandable Batch / Rapid Input Area -->
-      <div v-if="showBatchInput" class="mt-2 pt-2.5 border-t border-surface-variant space-y-2">
-        <textarea
-          v-model="batchInput"
-          rows="3"
-          placeholder="Paste beberapa baris sekaligus (1 baris = 1 task) lalu masuk ke Raw Inbox untuk di-Swipe..."
-          class="w-full bg-transparent border-none outline-none resize-y text-base text-on-surface placeholder:text-outline"
-        />
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs text-on-surface-variant">Otomatis masuk ke Raw Inbox</span>
-          <button
-            type="button"
-            @click="handleBatchSubmit"
-            class="px-3 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:bg-primary-container transition-colors"
-          >
-            Dump ke Inbox
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Compact Daily Progress Strip -->
-    <div
-      v-if="showDailySummary"
-      class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-secondary/10 border border-secondary/20 text-xs"
-    >
-      <div class="flex items-center gap-2 text-on-surface font-medium flex-wrap">
-        <Icon name="material-symbols:check-circle" class="text-[15px] text-secondary shrink-0" aria-hidden="true" />
-        <span>
-          <strong class="font-bold">{{ taskStore.completedTasks.length }}</strong> selesai
-        </span>
-        <span v-if="focusStore.todayFocusMinutes > 0" class="text-outline">·</span>
-        <span v-if="focusStore.todayFocusMinutes > 0">
-          <strong class="font-bold">{{ focusStore.todayFocusMinutes }}m</strong> fokus hari ini
-        </span>
-      </div>
-      <button
-        v-if="activeTab !== 'done' && taskStore.completedTasks.length > 0"
-        type="button"
-        @click="activeTab = 'done'"
-        class="text-secondary font-semibold hover:underline shrink-0"
-      >
-        Lihat Done
-      </button>
-    </div>
-
-    <!-- Segmented Flow Tabs + Swipe + Board Menu -->
-    <div data-tour="flow-tabs" class="flex items-center justify-between gap-2 border-b border-surface-variant pb-2.5">
-      <div class="flex items-center gap-1 overflow-x-auto" role="tablist" aria-label="Task buckets">
+    <!-- Linear Underline Tabs + Swipe + Board Menu -->
+    <div data-tour="flow-tabs" class="flex items-center justify-between gap-2 border-b border-surface-variant">
+      <div class="flex items-center gap-3 sm:gap-4 overflow-x-auto -mb-px" role="tablist" aria-label="Task buckets">
         <button
           v-for="tab in flowTabs"
           :key="tab.id"
@@ -431,32 +353,31 @@ function handleContextComplete() {
           :aria-label="`${tab.label} (${tab.count})`"
           :title="tab.label"
           @click="activeTab = tab.id"
-          class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 min-h-9 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap"
+          class="inline-flex items-center gap-1.5 pb-2.5 pt-1 text-xs font-bold border-b-2 transition-colors whitespace-nowrap"
           :class="activeTab === tab.id
-            ? 'bg-surface-container-high text-primary shadow-xs'
-            : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low'"
+            ? 'border-on-surface text-on-surface'
+            : 'border-transparent text-on-surface-variant hover:text-on-surface'"
         >
-          <Icon :name="tab.icon" class="text-[19px] shrink-0" aria-hidden="true" />
+          <span>{{ tab.label }}</span>
           <span
-            class="px-1.5 py-0.5 rounded-full text-[11px] leading-none font-bold"
-            :class="activeTab === tab.id
-              ? 'bg-primary/15 text-primary'
-              : 'bg-surface-container text-on-surface-variant'"
+            v-if="tab.count > 0"
+            class="text-[11px] font-mono"
+            :class="activeTab === tab.id ? 'text-on-surface-variant' : 'text-outline'"
           >
             {{ tab.count }}
           </span>
         </button>
       </div>
 
-      <div class="flex items-center gap-1.5 shrink-0">
+      <div class="flex items-center gap-1 pb-1.5 shrink-0">
         <button
           v-if="taskStore.rawInbox.length > 0"
           type="button"
           @click="openSwipeModal()"
-          class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 text-xs font-semibold transition-colors"
+          class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-surface-container-high text-on-surface hover:bg-surface-container-highest text-[11px] font-bold transition-colors"
           title="Buka Swipe Priority Mode"
         >
-          <Icon name="material-symbols:swipe" class="text-[16px]" aria-hidden="true" />
+          <Icon name="material-symbols:swipe" class="text-[15px]" aria-hidden="true" />
           <span>Swipe</span>
         </button>
 
@@ -639,7 +560,7 @@ function handleContextComplete() {
           </button>
         </div>
 
-        <div class="space-y-2">
+        <div class="divide-y divide-surface-variant/60">
           <TaskListSkeleton v-if="taskStore.isLoading && section.tasks.length === 0" :rows="3" />
 
           <TaskItemCard
@@ -667,6 +588,75 @@ function handleContextComplete() {
           </div>
         </div>
       </section>
+    </div>
+
+    <!-- Thumb-Zone Quick Add & Dump Composer (Fixed above bottom tab bar on mobile, inline on desktop) -->
+    <div
+      data-tour="quick-capture"
+      class="fixed bottom-[calc(3.45rem+env(safe-area-inset-bottom,0px))] inset-x-0 z-20 px-3.5 py-2 bg-background/95 border-t border-surface-variant/70 md:static md:p-0 md:bg-transparent md:border-none"
+    >
+      <div class="max-w-3xl mx-auto bg-surface-container-low border border-surface-variant rounded-xl px-2.5 py-1.5 focus-within:border-on-surface/50 transition-colors">
+        <div class="flex items-center gap-1.5">
+          <input
+            v-model="quickAddInput"
+            @keydown.enter="handleQuickAdd"
+            type="text"
+            enterkeyhint="done"
+            :placeholder="quickAddPlaceholder"
+            aria-label="Quick add task"
+            class="flex-1 min-w-0 bg-transparent border-none outline-none px-1.5 py-1 text-base text-on-surface placeholder:text-outline"
+          />
+          <button
+            type="button"
+            @click="focusStore.openDistractionDump()"
+            class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors shrink-0"
+            title="Instant Distraction Dump (Alt+D)"
+            aria-label="Capture a distraction"
+          >
+            <Icon name="material-symbols:edit-note" class="text-[19px]" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            @click="showBatchInput = !showBatchInput"
+            class="w-8 h-8 rounded-lg flex items-center justify-center transition-colors shrink-0"
+            :class="showBatchInput ? 'bg-surface-container-highest text-on-surface' : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high'"
+            title="Paste beberapa baris sekaligus (Batch)"
+            aria-label="Toggle Batch Input"
+          >
+            <Icon name="material-symbols:playlist-add" class="text-[19px]" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            @click="handleQuickAdd"
+            :disabled="!quickAddInput.trim()"
+            class="h-8 px-3 rounded-lg bg-on-surface text-background text-xs font-bold hover:opacity-90 disabled:opacity-35 transition-all shrink-0"
+            title="Tambah task"
+            aria-label="Tambah task"
+          >
+            Add
+          </button>
+        </div>
+
+        <!-- Expandable Batch / Rapid Input Area -->
+        <div v-if="showBatchInput" class="mt-2 pt-2 border-t border-surface-variant space-y-2">
+          <textarea
+            v-model="batchInput"
+            rows="3"
+            placeholder="Paste beberapa baris sekaligus (1 baris = 1 task) lalu masuk ke Raw Inbox..."
+            class="w-full bg-transparent border-none outline-none resize-y text-base text-on-surface placeholder:text-outline px-1"
+          />
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs text-on-surface-variant">Otomatis masuk ke Raw Inbox</span>
+            <button
+              type="button"
+              @click="handleBatchSubmit"
+              class="px-3 py-1.5 rounded-lg bg-on-surface text-background text-xs font-bold hover:opacity-90 transition-opacity"
+            >
+              Dump ke Inbox
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Floating Right-Click Context Menu -->

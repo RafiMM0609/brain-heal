@@ -94,17 +94,17 @@
     --color-tertiary-fixed-dim: 67 21 3;
     --color-on-tertiary-fixed: 255 219 206;
 
-    --color-background: 17 20 22;
-    --color-on-background: 227 230 235;
-    --color-surface: 22 25 28;
-    --color-surface-bright: 39 43 47;
-    --color-surface-dim: 17 20 22;
-    --color-surface-variant: 66 71 78;
-    --color-surface-container-lowest: 14 17 19;
-    --color-surface-container-low: 27 30 34;
-    --color-surface-container: 33 36 40;
-    --color-surface-container-high: 42 46 50;
-    --color-surface-container-highest: 52 56 61;
+    --color-background: 10 11 13;
+    --color-on-background: 241 243 245;
+    --color-surface: 14 16 20;
+    --color-surface-bright: 22 25 31;
+    --color-surface-dim: 10 11 13;
+    --color-surface-variant: 35 39 47;
+    --color-surface-container-lowest: 14 16 20;
+    --color-surface-container-low: 18 20 24;
+    --color-surface-container: 24 27 33;
+    --color-surface-container-high: 31 35 42;
+    --color-surface-container-highest: 42 47 56;
 
     --color-on-surface: 227 230 235;
     --color-on-surface-variant: 186 192 200;

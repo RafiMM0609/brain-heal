@@ -182,17 +182,22 @@ const quadrantLabel = computed(() => {
 })
 
 const cardVariantClasses = computed(() => {
+  if (props.variant === 'eliminate') {
+    return 'opacity-70'
+  }
+  return ''
+})
+
+const checkDotClass = computed(() => {
   switch (props.variant) {
     case 'do-first':
-      return 'hover:border-error/50'
-    case 'schedule':
-      return 'hover:border-primary/50'
+      return 'border-error/80 hover:bg-error/15'
     case 'delegate':
-      return 'hover:border-status-warn/50'
-    case 'eliminate':
-      return 'hover:border-outline/50 opacity-80'
+      return 'border-status-warn/80 hover:bg-status-warn/15'
+    case 'schedule':
+      return 'border-primary/80 hover:bg-primary/15'
     default:
-      return 'hover:border-primary/40'
+      return 'border-outline/70 hover:bg-surface-container-high'
   }
 })
 
@@ -208,11 +213,11 @@ const showCompleteBackdrop = computed(() => swipeOffsetX.value > 4)
 </script>
 
 <template>
-  <div class="relative overflow-hidden rounded-xl">
+  <div class="relative overflow-hidden">
     <!-- Swipe-Right Complete Reveal Layer -->
     <div
       v-show="showCompleteBackdrop"
-      class="absolute inset-0 bg-secondary text-on-secondary rounded-xl flex items-center justify-start px-4 gap-1.5 select-none pointer-events-none"
+      class="absolute inset-0 bg-secondary text-on-secondary rounded-lg flex items-center justify-start px-4 gap-1.5 select-none pointer-events-none"
       aria-hidden="true"
     >
       <Icon name="material-symbols:check-circle" class="text-[18px]" />
@@ -222,7 +227,7 @@ const showCompleteBackdrop = computed(() => swipeOffsetX.value > 4)
     <!-- Swipe-Left Delete Reveal Layer -->
     <div
       v-show="showDeleteBackdrop"
-      class="absolute inset-0 bg-error text-on-error rounded-xl flex items-center justify-end px-4 gap-1.5 select-none pointer-events-none"
+      class="absolute inset-0 bg-error text-on-error rounded-lg flex items-center justify-end px-4 gap-1.5 select-none pointer-events-none"
       aria-hidden="true"
     >
       <Icon name="material-symbols:delete-outline" class="text-[18px]" />
@@ -237,32 +242,33 @@ const showCompleteBackdrop = computed(() => swipeOffsetX.value > 4)
       @pointercancel="finishSwipe($event, true)"
       @contextmenu.prevent="emit('contextmenu', $event, task)"
       style="touch-action: pan-y;"
-      class="task-card relative bg-surface-container-lowest px-3 py-2 rounded-xl border border-surface-variant shadow-xs flex items-center justify-between gap-2 hover:shadow-sm transition-shadow duration-150 group select-none"
+      class="task-card relative bg-background px-1 py-2 flex items-center justify-between gap-2 hover:bg-surface-container-low/60 transition-colors duration-150 group select-none"
       :class="[cardVariantClasses, { 'dragging': isDragging }]"
     >
-      <div class="flex items-center gap-2 flex-1 min-w-0">
+      <div class="flex items-center gap-2.5 flex-1 min-w-0">
         <span
           data-drag-handle
           :draggable="!isTouchDevice ? 'true' : false"
           @dragstart="handleDragStart"
           @dragend="emit('dragend')"
-          class="text-outline-variant/60 group-hover:text-outline cursor-grab active:cursor-grabbing shrink-0 hidden sm:flex items-center justify-center transition-colors"
+          class="text-outline-variant/50 group-hover:text-outline cursor-grab active:cursor-grabbing shrink-0 hidden sm:flex items-center justify-center transition-colors"
           title="Seret untuk pindah kategori"
         >
-          <Icon name="material-symbols:drag-indicator" class="text-[18px]" aria-hidden="true" />
+          <Icon name="material-symbols:drag-indicator" class="text-[16px]" aria-hidden="true" />
         </span>
         <button
           data-task-action
           type="button"
           @click.stop="emit('complete', task)"
-          class="w-4 h-4 rounded-full border-[1.75px] border-outline/60 hover:border-secondary hover:bg-secondary/15 transition-colors shrink-0 flex items-center justify-center"
+          class="w-[18px] h-[18px] rounded-full border-[1.75px] transition-colors shrink-0 flex items-center justify-center"
+          :class="checkDotClass"
           :aria-label="`Selesaikan ${task.title}`"
           title="Selesaikan task"
         />
         <button
           type="button"
           @click="handleTitleClick"
-          class="text-left text-sm transition-all duration-150 flex-1 min-w-0 flex items-center gap-1.5 cursor-pointer rounded-md min-h-9 py-0.5"
+          class="text-left text-sm transition-colors duration-150 flex-1 min-w-0 flex items-center gap-1.5 cursor-pointer rounded-md min-h-9 py-0.5"
           :aria-label="`${task.title} — open details (${quadrantLabel})`"
         >
           <span class="line-clamp-3 break-words min-w-0 flex-1 leading-snug" :class="textVariantClass">{{ task.title }}</span>
@@ -275,18 +281,18 @@ const showCompleteBackdrop = computed(() => swipeOffsetX.value > 4)
         </button>
       </div>
 
-      <!-- Compact Icon-Only Actions -->
-      <div class="flex items-center gap-1 shrink-0" data-task-action>
+      <!-- Minimal Low-Noise Actions -->
+      <div class="flex items-center gap-0.5 shrink-0" data-task-action>
         <!-- Promote to Do First (Delegate, Schedule, Inbox, Eliminate) -->
         <button
           v-if="variant !== 'do-first'"
           type="button"
           @click.stop="emit('move', task.id, 'do-first')"
-          class="w-7 h-7 rounded-lg text-on-surface-variant hover:text-error hover:bg-error-container/25 transition-colors flex items-center justify-center"
+          class="w-7 h-7 rounded-lg text-outline hover:text-error hover:bg-surface-container-high transition-colors flex items-center justify-center"
           title="Pindah ke Do First"
           aria-label="Pindah ke Do First"
         >
-          <Icon name="material-symbols:arrow-upward" class="text-[16px]" aria-hidden="true" />
+          <Icon name="material-symbols:arrow-upward" class="text-[15px]" aria-hidden="true" />
         </button>
 
         <!-- Focus Mode (Do First & Schedule) -->
@@ -294,11 +300,11 @@ const showCompleteBackdrop = computed(() => swipeOffsetX.value > 4)
           v-if="variant === 'do-first' || variant === 'schedule'"
           type="button"
           @click.stop="emit('focus', task)"
-          class="w-7 h-7 rounded-lg bg-primary text-on-primary hover:bg-primary-container transition-colors flex items-center justify-center shadow-xs"
+          class="w-7 h-7 rounded-lg bg-surface-container-high text-on-surface hover:bg-on-surface hover:text-background transition-colors flex items-center justify-center"
           title="Mulai Focus Mode"
           aria-label="Mulai Focus Mode"
         >
-          <Icon name="material-symbols:bolt" class="text-[16px]" aria-hidden="true" />
+          <Icon name="material-symbols:bolt" class="text-[15px]" aria-hidden="true" />
         </button>
 
         <!-- Move down to Delegate (Do First & Inbox) -->
@@ -306,11 +312,11 @@ const showCompleteBackdrop = computed(() => swipeOffsetX.value > 4)
           v-if="variant === 'do-first' || variant === 'inbox'"
           type="button"
           @click.stop="emit('move', task.id, 'delegate')"
-          class="w-7 h-7 rounded-lg text-on-surface-variant hover:text-status-warn hover:bg-status-warn-surface transition-colors flex items-center justify-center"
+          class="w-7 h-7 rounded-lg text-outline hover:text-status-warn hover:bg-surface-container-high transition-colors flex items-center justify-center"
           title="Pindah ke Delegate"
           aria-label="Pindah ke Delegate"
         >
-          <Icon name="material-symbols:arrow-downward" class="text-[16px]" aria-hidden="true" />
+          <Icon name="material-symbols:arrow-downward" class="text-[15px]" aria-hidden="true" />
         </button>
 
         <!-- Move to Schedule / Later (Delegate, Inbox, Eliminate) -->
@@ -318,11 +324,11 @@ const showCompleteBackdrop = computed(() => swipeOffsetX.value > 4)
           v-if="variant === 'delegate' || variant === 'inbox' || variant === 'eliminate'"
           type="button"
           @click.stop="emit('move', task.id, 'schedule')"
-          class="w-7 h-7 rounded-lg text-on-surface-variant hover:text-primary hover:bg-surface-container-high transition-colors flex items-center justify-center"
+          class="w-7 h-7 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container-high transition-colors flex items-center justify-center"
           title="Geser ke Schedule (Later)"
           aria-label="Geser ke Schedule"
         >
-          <Icon name="material-symbols:schedule" class="text-[16px]" aria-hidden="true" />
+          <Icon name="material-symbols:schedule" class="text-[15px]" aria-hidden="true" />
         </button>
       </div>
     </div>

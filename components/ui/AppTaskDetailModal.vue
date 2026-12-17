@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useFocusStore } from '~/stores/useFocusStore'
+import { useTaskStore } from '~/stores/useTaskStore'
 import { useTaskDetailModal } from '~/composables/useTaskDetailModal'
 import { useTaskActions } from '~/composables/useTaskActions'
 import { useDeviceIntegrations } from '~/composables/useDeviceIntegrations'
@@ -12,6 +13,20 @@ import AppModal from '~/components/ui/AppModal.vue'
 const router = useRouter()
 const focusStore = useFocusStore()
 const { deleteTaskWithUndo } = useTaskActions()
+
+const quadrantPills: Array<{ id: QuadrantType; label: string }> = [
+  { id: 'do-first', label: 'Do First' },
+  { id: 'delegate', label: 'Delegate' },
+  { id: 'schedule', label: 'Later' },
+  { id: 'inbox', label: 'Inbox' }
+]
+
+function handleMoveQuadrant(quadrant: QuadrantType) {
+  if (!selectedTask.value || selectedTask.value.quadrant === quadrant) return
+  useTaskStore().moveTask(selectedTask.value.id, quadrant)
+  selectedTask.value = { ...selectedTask.value, quadrant }
+  showToast(`Dipindah ke ${quadrantPills.find(q => q.id === quadrant)?.label || quadrant}`)
+}
 const { canNativeShare, shareNative } = useDeviceIntegrations()
 const { showToast } = useToast()
 const { isModalOpen, selectedTask, closeTaskDetail } = useTaskDetailModal()
@@ -107,6 +122,27 @@ function getQuadrantColorClass(quadrant: QuadrantType) {
         <div v-if="selectedTask.focusTimeMinutes" class="text-sm text-on-surface-variant flex items-center gap-1.5 pt-1">
           <Icon name="material-symbols:timer" class="text-[16px] text-primary" aria-hidden="true" />
           <span>Focused time: <strong>{{ selectedTask.focusTimeMinutes }} min</strong></span>
+        </div>
+
+        <!-- Quick Quadrant Switcher -->
+        <div class="pt-2">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-2">
+            Pindah Kategori
+          </div>
+          <div class="grid grid-cols-4 gap-1.5">
+            <button
+              v-for="pill in quadrantPills"
+              :key="pill.id"
+              type="button"
+              @click="handleMoveQuadrant(pill.id)"
+              class="py-1.5 px-2 rounded-lg text-xs font-semibold border transition-colors"
+              :class="selectedTask.quadrant === pill.id
+                ? 'bg-on-surface text-background border-on-surface'
+                : 'bg-surface-container-low text-on-surface-variant border-surface-variant hover:text-on-surface'"
+            >
+              {{ pill.label }}
+            </button>
+          </div>
         </div>
       </div>
 
