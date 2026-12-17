@@ -22,7 +22,7 @@ const STORAGE_KEY = 'neuralflow-color-mode'
  */
 const THEME_COLOR = {
   light: '#f8f9fa',
-  dark: '#16191c'
+  dark: '#0d0a07'
 } as const
 
 function syncThemeColor(dark: boolean) {

@@ -2,9 +2,11 @@
 import { useFocusStore } from '~/stores/useFocusStore'
 import { useTaskStore } from '~/stores/useTaskStore'
 import { useAmbientAudio } from '~/composables/useAmbientAudio'
+import { useMicroDelight } from '~/composables/useMicroDelight'
 
 const focusStore = useFocusStore()
 const taskStore = useTaskStore()
+const { playToggleTimerSound } = useMicroDelight()
 const {
   selectedPreset: ambientPreset,
   play: playAmbient,
@@ -68,9 +70,11 @@ function selectQuickTask(id: string, title: string) {
 
 function handleTogglePlay() {
   if (focusStore.isRunning) {
+    playToggleTimerSound(false)
     pauseAmbient()
     focusStore.pauseTimer()
   } else {
+    playToggleTimerSound(true)
     // Auto-select top Do First task if none selected yet
     if (!focusStore.activeTaskId && taskStore.doFirstTasks.length > 0) {
       const top = taskStore.doFirstTasks[0]
@@ -88,7 +92,8 @@ function handleTogglePlay() {
   <section
     data-tour="inline-focus"
     aria-label="Focus timer"
-    class="relative overflow-hidden rounded-2xl bg-surface-container-low border border-surface-variant p-3.5 sm:p-4 transition-colors"
+    class="zeroman-edge relative overflow-hidden rounded-2xl bg-surface-container-low border border-surface-variant p-3.5 sm:p-4 transition-all duration-300"
+    :class="{ 'focus-card-living': focusStore.isRunning }"
   >
     <!-- Top Row: Live Status / Mode Pills & Compact Controls -->
     <div class="flex items-center justify-between gap-2 mb-2.5">

@@ -4,6 +4,7 @@ import { useFocusStore } from '~/stores/useFocusStore'
 import { useDistractionStore } from '~/stores/useDistractionStore'
 import { useAuthStore } from '~/stores/useAuthStore'
 import { useProductTour } from '~/composables/useProductTour'
+import { useMicroDelight } from '~/composables/useMicroDelight'
 import { useToast } from '~/composables/useToast'
 import { useSwipeModal } from '~/composables/useSwipeModal'
 import { useTaskDetailModal } from '~/composables/useTaskDetailModal'
@@ -32,6 +33,7 @@ const focusStore = useFocusStore()
 const distractionStore = useDistractionStore()
 const authStore = useAuthStore()
 const { maybeStartForNewUser } = useProductTour()
+const { playAddSound, playCompleteSound, spawnParticleBurst } = useMicroDelight()
 const { showToast } = useToast()
 const { openSwipeModal } = useSwipeModal()
 const { openTaskDetail } = useTaskDetailModal()
@@ -212,6 +214,7 @@ async function handleQuickAdd() {
   const title = quickAddInput.value.trim()
   if (!title) return
   quickAddInput.value = ''
+  playAddSound()
   await taskStore.addTask(title, quickAddTarget.value)
 }
 
@@ -238,6 +241,8 @@ function handleMoveTask(taskId: string, target: QuadrantType) {
 }
 
 async function handleCompleteTask(task: TaskItem) {
+  playCompleteSound()
+  spawnParticleBurst()
   await taskStore.toggleTaskComplete(task.id)
   showToast('Task selesai!')
 }
@@ -483,8 +488,12 @@ function handleContextComplete() {
       </div>
     </div>
 
-    <!-- Active Flow Sections -->
-    <div v-else class="space-y-5">
+    <!-- Active Flow Sections (softens slightly while actively focusing so eyes lock on timer) -->
+    <div
+      v-else
+      class="space-y-5 transition-opacity duration-300"
+      :class="focusStore.isRunning ? 'opacity-80 hover:opacity-100 focus-within:opacity-100' : 'opacity-100'"
+    >
       <!-- Parked Distractions (captured during focus sessions) -->
       <section
         v-if="activeTab === 'inbox' && pendingDistractions.length > 0"
@@ -581,7 +590,19 @@ function handleContextComplete() {
           />
 
           <div
-            v-if="!taskStore.isLoading && section.tasks.length === 0"
+            v-if="!taskStore.isLoading && section.tasks.length === 0 && section.key === 'do-first' && taskStore.todayCompletedCount > 0"
+            class="zeroman-edge text-center py-5 px-4 rounded-2xl bg-surface-container-low border border-primary/30 flex flex-col items-center gap-1.5"
+          >
+            <Icon name="material-symbols:task-alt" class="text-[24px] text-status-online" aria-hidden="true" />
+            <p class="text-sm font-bold text-on-surface">
+              Do First Clear!
+            </p>
+            <p class="text-xs text-on-surface-variant">
+              {{ taskStore.todayCompletedCount }} task kelar hari ini. Mantap!
+            </p>
+          </div>
+          <div
+            v-else-if="!taskStore.isLoading && section.tasks.length === 0"
             class="text-center text-outline text-xs py-6 border border-dashed border-surface-variant rounded-xl"
           >
             {{ section.emptyText }}

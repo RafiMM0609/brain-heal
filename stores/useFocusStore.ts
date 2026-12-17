@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { useApi } from '~/composables/useApi'
 import { useAudioNotification } from '~/composables/useAudioNotification'
+import { useMicroDelight } from '~/composables/useMicroDelight'
 import type { FocusMode, FocusSession } from '~/types/focus'
 
 export const useFocusStore = defineStore('focus', () => {
@@ -71,6 +72,7 @@ export const useFocusStore = defineStore('focus', () => {
     const safeMinutes = Math.max(1, Math.round(minutes))
     todayFocusMinutes.value += safeMinutes
     todaySessionsCount.value += 1
+    useMicroDelight().recordActivity({ minutesDelta: safeMinutes })
     if (import.meta.client) {
       try {
         localStorage.setItem('brain_heal_daily_focus', JSON.stringify({

@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { useApi } from '~/composables/useApi'
 import { useOfflineQueue, isNetworkOfflineError } from '~/composables/useOfflineQueue'
+import { useMicroDelight } from '~/composables/useMicroDelight'
 import type { TaskItem, QuadrantType } from '~/types/task'
 
 const TASKS_CACHE_KEY = 'neuralflow_tasks_cache_v1'
@@ -36,6 +37,7 @@ export const useTaskStore = defineStore('tasks', () => {
 
   function updateTodayDoneCount(delta: number) {
     todayCompletedCount.value = Math.max(0, todayCompletedCount.value + delta)
+    useMicroDelight().recordActivity({ doneDelta: delta })
     if (!import.meta.client) return
     try {
       localStorage.setItem(DAILY_DONE_KEY, JSON.stringify({

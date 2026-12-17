@@ -6,11 +6,18 @@ import { useDocumentPiP } from '~/composables/useDocumentPiP'
 import { useUpstashStatus } from '~/composables/useUpstashStatus'
 import { useProductTour } from '~/composables/useProductTour'
 import { useAmbientAudio } from '~/composables/useAmbientAudio'
+import { useMicroDelight } from '~/composables/useMicroDelight'
 
 const authStore = useAuthStore()
 const focusStore = useFocusStore()
 const taskStore = useTaskStore()
 const { startTour } = useProductTour()
+const {
+  soundFxEnabled,
+  last7Days,
+  currentStreak,
+  toggleSoundFx
+} = useMicroDelight()
 const {
   selectedPreset: ambientPreset,
   isPlaying: isAmbientPlaying,
@@ -285,6 +292,44 @@ onMounted(() => {
             </div>
           </div>
 
+          <!-- 7-Day Activity Heatmap & Streak -->
+          <div class="mb-3 p-2.5 rounded-xl bg-surface-container-low border border-surface-variant">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
+                7 Hari Terakhir
+              </span>
+              <span class="inline-flex items-center gap-1 text-[11px] font-bold text-primary">
+                <Icon name="material-symbols:bolt" class="text-[13px]" aria-hidden="true" />
+                <span>{{ currentStreak }} hari streak</span>
+              </span>
+            </div>
+            <div class="grid grid-cols-7 gap-1.5">
+              <div
+                v-for="day in last7Days"
+                :key="day.dateKey"
+                class="flex flex-col items-center gap-1"
+                :title="`${day.dayLabel}: ${day.done} task · ${day.minutes}m fokus`"
+              >
+                <span
+                  class="w-full aspect-square rounded-md border transition-colors"
+                  :class="[
+                    day.level === 0 ? 'bg-surface-container border-surface-variant/60' : '',
+                    day.level === 1 ? 'bg-primary/35 border-primary/40' : '',
+                    day.level === 2 ? 'bg-primary/75 border-primary/80' : '',
+                    day.level === 3 ? 'bg-status-online border-status-online' : '',
+                    day.isToday ? 'ring-1 ring-on-surface/50' : ''
+                  ]"
+                />
+                <span
+                  class="text-[9px] font-mono"
+                  :class="day.isToday ? 'font-bold text-on-surface' : 'text-outline'"
+                >
+                  {{ day.dayLabel.slice(0, 2) }}
+                </span>
+              </div>
+            </div>
+          </div>
+
           <NuxtLink
             to="/execute"
             @click="closePulsePopover"
@@ -467,6 +512,22 @@ onMounted(() => {
                 <span class="flex items-center gap-3">
                   <Icon :name="isDark ? 'material-symbols:light-mode' : 'material-symbols:dark-mode'" class="text-[20px] text-primary" aria-hidden="true" />
                   <span>{{ isDark ? 'Light Mode' : 'Dark Mode' }}</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                @click="toggleSoundFx"
+                class="flex items-center justify-between gap-3 w-full px-3 py-2 rounded-xl text-sm font-medium text-on-surface hover:bg-surface-container-low transition-colors"
+              >
+                <span class="flex items-center gap-3">
+                  <Icon :name="soundFxEnabled ? 'material-symbols:graphic-eq' : 'material-symbols:volume-off'" class="text-[20px] text-primary" aria-hidden="true" />
+                  <span>Tactile Sound FX</span>
+                </span>
+                <span
+                  class="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                  :class="soundFxEnabled ? 'bg-status-online-surface text-status-online' : 'bg-surface-container-high text-on-surface-variant'"
+                >
+                  {{ soundFxEnabled ? 'On' : 'Off' }}
                 </span>
               </button>
               <button

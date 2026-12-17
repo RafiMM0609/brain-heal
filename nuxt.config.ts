@@ -160,7 +160,7 @@ export default defineNuxtConfig({
         // `useColorMode` rewrites these tags when the user overrides the OS
         // preference with the in-app toggle.
         { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#f8f9fa' },
-        { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#0a0b0d' },
+        { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#0d0a07' },
         { name: 'color-scheme', content: 'light dark' }
       ],
       link: [
@@ -175,7 +175,7 @@ export default defineNuxtConfig({
       script: [
         {
           // Apply dark/light background before first paint so static SPA shell never flashes white
-          innerHTML: "(function(){try{var m=localStorage.getItem('neuralflow-color-mode');var d=m==='dark'||(m!=='light'&&matchMedia('(prefers-color-scheme:dark)').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.style.backgroundColor=d?'#0a0b0d':'#f8f9fa';}catch(e){}})();"
+          innerHTML: "(function(){try{var m=localStorage.getItem('neuralflow-color-mode');var d=m==='dark'||(m!=='light'&&matchMedia('(prefers-color-scheme:dark)').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.style.backgroundColor=d?'#0d0a07':'#f8f9fa';}catch(e){}})();"
         }
       ]
     }
